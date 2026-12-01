@@ -21,7 +21,7 @@ const cqQuery=p=>[p.brand,p.model].filter(Boolean).join(' ').trim().slice(0,80);
 export async function customerCatalog(env,owner,input,H){
  const p=input.product||{};if(!['auto','camioneta'].includes(input.productType)||!/^\d{4}$/.test(p.year||'')||cqQuery(p).length<2)H.fail(400,'VEHICLE','Ingresá marca, modelo y año antes de consultar el catálogo.');
  const c=await customerConnection(env,owner,H);if(!c)H.fail(409,'LIVE_UNAVAILABLE','Por ahora continuá con la referencia pública y la revisión del Productor.');
- let r;try{r=await mercantilAutoProductionOperation(c.credentials,c.account,'vehicles',{query:cqQuery(p),year:Number(p.year)});}catch(e){H.fail(e.status||502,'LIVE_UNAVAILABLE','No pudimos consultar el catálogo de Mercantil. Podés continuar con la referencia pública.');}
+ let r;try{r=await mercantilAutoProductionOperation(c.credentials,c.account,'vehicles',{query:cqQuery(p),year:Number(p.year)},{},{timeoutMs:20000});}catch(e){H.fail(e.status||502,'LIVE_UNAVAILABLE','No pudimos consultar el catálogo de Mercantil. Podés continuar con la referencia pública.');}
  return {company:'Mercantil Andina',vehicles:r.result.datos.map(x=>({id:x.infoauto,name:x.nombre})),year:Number(p.year)};
 }
 export async function enrichCustomerQuote(env,row,p,input,H){
@@ -30,12 +30,12 @@ export async function enrichCustomerQuote(env,row,p,input,H){
  if(!scope)return {...p,liveQuote:{status:'needs_data',message:'Para consultar Mercantil elegí el modelo del catálogo y confirmá CP de guarda, GNC, rastreador y condición fiscal. Otros perfiles requieren revisión personal.'}};
  const c=await customerConnection(env,row,H);if(!c)return {...p,liveQuote:{status:'unavailable',message:'La cotización de Mercantil no está disponible. La referencia pública sigue siendo orientativa.'}};
  let s={};try{
-  s=(await mercantilAutoProductionOperation(c.credentials,c.account,'vehicles',{query:cqQuery(d),year:Number(d.year)},s)).state;
+  s=(await mercantilAutoProductionOperation(c.credentials,c.account,'vehicles',{query:cqQuery(d),year:Number(d.year)},s,{timeoutMs:20000})).state;
   if(!s.vehicles.datos.some(v=>v.infoauto===Number(d.infoauto)))H.fail(400,'VEHICLE','El modelo elegido no coincide con el catálogo de Mercantil para ese año.');
-  s=(await mercantilAutoProductionOperation(c.credentials,c.account,'schemes',{},s)).state;
+  s=(await mercantilAutoProductionOperation(c.credentials,c.account,'schemes',{},s,{timeoutMs:20000})).state;
   const scheme=s.schemes.find(x=>Number.isFinite(x.comision)&&Number.isFinite(x.bonificacion));if(!scheme)throw Error('SCHEME');
   const request={localidad:{codigo_postal:Number(d.postalCode)},vehiculo:{infoauto:Number(d.infoauto),anio:Number(d.year),uso:1,gnc:d.gnc==='yes',rastreo:0},comision:scheme.comision,bonificacion:scheme.bonificacion,periodo:1,cuotas:1,pago:{tipo_pago:'C'},ajuste_suma:0,iva:5};
-  const result=await mercantilAutoProductionOperation(c.credentials,c.account,'quote',request,s);s=result.state;
+  const result=await mercantilAutoProductionOperation(c.credentials,c.account,'quote',request,s,{timeoutMs:20000});s=result.state;
   return {...p,liveQuote:{status:'quoted',reviewerId:c.row.producer_id,account:c.account,state:s,quotedAt:NOW(),expiresAt:NOW()+86400000}};
  }catch(e){return {...p,liveQuote:{status:/OUTCOME_UNKNOWN|RESPONSE|PAS_MISMATCH/.test(e.code||'')?'uncertain':'unavailable',reviewerId:c.row.producer_id,message:'No pudimos confirmar una cotización de Mercantil en este intento. Conservamos tu consulta para revisión del Productor.'}};}
 }
