@@ -10,7 +10,7 @@
       "requires": "Documentación oficial, autorización y credenciales de integración."
     },
     "setup": {
-      "priority": 8,
+      "priority": 9,
       "apiFields": [
         "username",
         "password",
@@ -178,7 +178,7 @@
       "requires": "Client ID, Client Secret, usuario autorizado y scopes; autenticación sólo en servidor."
     },
     "setup": {
-      "priority": 4,
+      "priority": 5,
       "apiFields": [
         "username",
         "password",
@@ -208,7 +208,7 @@
       "requires": "Documentación oficial, autorización y credenciales de integración."
     },
     "setup": {
-      "priority": 9,
+      "priority": 10,
       "apiFields": [
         "username",
         "password",
@@ -237,7 +237,7 @@
       "requires": "Documentación oficial, autorización y credenciales de integración."
     },
     "setup": {
-      "priority": 10,
+      "priority": 11,
       "apiFields": [
         "username",
         "password",
@@ -266,7 +266,7 @@
       "requires": "Documentación oficial, autorización y credenciales de integración."
     },
     "setup": {
-      "priority": 3,
+      "priority": 4,
       "apiFields": [
         "username",
         "password",
@@ -296,7 +296,7 @@
       "requires": "Confirmar API de Automotores/Hogar y habilitación para Daniel."
     },
     "setup": {
-      "priority": 7,
+      "priority": 8,
       "apiFields": [
         "username",
         "password",
@@ -325,7 +325,7 @@
       "requires": "Confirmar servicio, credenciales y permiso de integración."
     },
     "setup": {
-      "priority": 6,
+      "priority": 7,
       "apiFields": [
         "username",
         "password"
@@ -354,7 +354,7 @@
       "requires": "Documentación y credenciales autorizadas para el PAS."
     },
     "setup": {
-      "priority": 5,
+      "priority": 6,
       "apiFields": [
         "username",
         "password",
@@ -405,7 +405,7 @@
       "requires": "Acceso habilitado por servicio; Autos y Novedades usan credenciales diferentes."
     },
     "setup": {
-      "priority": 2,
+      "priority": 3,
       "apiFields": [
         "username",
         "password",
@@ -456,6 +456,36 @@
       "label": "Canal API por relevar",
       "source": "https://intranet.lps.com.ar/",
       "requires": "Documentación oficial, autorización y credenciales de integración."
+    }
+  },
+  {
+    "id": "norte",
+    "name": "El Norte Seguros",
+    "portal": "https://pi.elnorte.com.ar/intermediarios/",
+    "api": {
+      "status": "access_required",
+      "label": "Sandbox documentado · acceso por productor",
+      "source": "https://documenter.getpostman.com/view/51452636/2sBXwmRYTr",
+      "requires": "Client ID, Client Secret y API Key de Sandbox; productor habilitado y validado."
+    },
+    "setup": {
+      "priority": 2,
+      "apiFields": [
+        "clientId",
+        "clientSecret",
+        "apiKey"
+      ],
+      "validation": "norte_sandbox",
+      "documentation": "https://documenter.getpostman.com/view/51452636/2sBXwmRYTr",
+      "summary": "Autenticación y consulta de pólizas disponibles en Sandbox. Cada productor debe habilitar su acceso y verificar la atribución de los resultados. Producción requiere aprobación separada.",
+      "steps": [
+        "Pedí el alta B2B para tu código de productor en el portal de El Norte.",
+        "Seleccioná tu productor y solicitá Sandbox. Esperá la aprobación de la compañía.",
+        "Generá Client ID, Client Secret y API Key de prueba y guardalos en esta ficha.",
+        "Verificá el acceso y las pólizas de Sandbox. El alta de producción se solicita por separado."
+      ],
+      "reviewedOn": "2026-12-01",
+      "selectionBasis": "Integración B2B aprobada para pruebas y documentación oficial de El Norte."
     }
   }
 ]

@@ -7,10 +7,10 @@ async function company(w,id='mercantil'){
 }
 const buttons=w=>[...w.document.querySelectorAll('[data-work="company-setup"]')].map(b=>[b.dataset.company,b.textContent,b.disabled]);
 
-test('Superadmin en vista PAS muestra exactamente la misma pantalla Compañías y las diez configuraciones',async()=>{
+test('Superadmin en vista PAS muestra exactamente la misma pantalla Compañías y las once configuraciones',async()=>{
  const f=await fixture(),pas=await ui(f),admin=await ui(f,{as:ADMIN,producerId:PAS});
  try{
-  assert.equal(admin.w.document.querySelectorAll('[data-work="company-setup"]').length,10);assert.deepEqual(buttons(admin.w),buttons(pas.w));
+  assert.equal(admin.w.document.querySelectorAll('[data-work="company-setup"]').length,11);assert.deepEqual(buttons(admin.w),buttons(pas.w));
   assert.equal(admin.w.document.querySelector('#pilot').innerHTML,pas.w.document.querySelector('#pilot').innerHTML);
   assert.ok(admin.w.document.querySelector('#supervision-strip').textContent.includes('Acceso completo'));assert.equal(admin.w.document.querySelector('#supervision-producer').value,PAS);assert.equal(admin.w.document.querySelectorAll('#supervision-producer option').length,2);
   assert.equal(admin.w.document.querySelector('[data-page="producers"]'),null);assert.ok(admin.w.document.querySelector('.w-profile').textContent.includes('PAS ficticio de Mauro'));
@@ -38,7 +38,7 @@ test('Mi correo y los formularios de código muestran la cuenta PAS seleccionada
  const f=await fixture(),admin=await ui(f,{as:ADMIN,producerId:PAS});try{
   admin.w.document.querySelector('[data-action="email-settings"]').click();const email=admin.w.document.querySelector('#email-start');assert.equal(email.elements.email.value,'qa-'+PAS.toLowerCase()+'@example.invalid');assert.ok(!email.innerHTML.includes(ADMIN.toLowerCase()));
   email.dispatchEvent(new admin.w.SubmitEvent('submit',{bubbles:true,cancelable:true}));await wait(()=>email.querySelector('#error').textContent.length>0);assert.ok(admin.calls.some(c=>c.method==='POST'));
-  admin.w.document.querySelector('[data-action="continue"]').click();await wait(()=>admin.w.document.querySelector('[data-action="add"]'));admin.w.document.querySelector('[data-action="add"]').click();const code=admin.w.document.querySelector('#connection');assert.ok(code);assert.equal(code.querySelectorAll('select option').length,16);assert.equal(code.elements.pasCode.required,true);
+  admin.w.document.querySelector('[data-action="continue"]').click();await wait(()=>admin.w.document.querySelector('[data-action="add"]'));admin.w.document.querySelector('[data-action="add"]').click();const code=admin.w.document.querySelector('#connection');assert.ok(code);assert.equal(code.querySelectorAll('select option').length,17);assert.equal(code.elements.pasCode.required,true);
  }finally{admin.close();}
 });
 test('la navegación completa utiliza datos PAS, incluidas las fotos, sin mezclar otra cartera',async()=>{

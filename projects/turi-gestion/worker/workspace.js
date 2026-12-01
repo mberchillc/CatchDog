@@ -3,6 +3,7 @@ import {recordArchiveApi,archiveActiveSQL,archiveMarker,requireUnarchived} from 
 import { opaque,seal,unseal,NOW } from './security.js';
 import { emissionApi } from './emission.js';
 import { multiquoteApi,mqIntakeView } from './multiquote.js';
+import {mercantilProductionView,norteSandboxView} from './company-setup.js';
 
 // All tables/columns below are code-owned allowlists; input is always bound.
 const WORK_TYPES={clients:'work_clients',policies:'work_policies',claims:'work_claims',tasks:'work_tasks',quotes:'work_quotes',offers:'work_offers'};
@@ -48,8 +49,8 @@ export async function workspaceApi(req,env,u,companies,helpers){
   return json({...data,owners,today:today(),automaticQuotes:false,source:'private_database'});
  }
  if(path==='/integrations'&&req.method==='GET'){
-  const rows=await all(env,'SELECT c.id,c.producer_id,c.company_id,c.method AS access_method,c.status AS access_status,c.version AS code_version,c.updated_at AS code_updated_at,r.connection_version,r.permission,r.channel,r.technical,r.payload,r.version,r.updated_at FROM pilot_connections c LEFT JOIN work_integration_reviews r ON r.connection_id=c.id WHERE c.tenant_id=?'+(admin?'':' AND c.producer_id=?')+' ORDER BY c.created_at',u.tenant_id,...(admin?[]:[u.id]));
-  const reviews=await Promise.all(rows.map(async row=>{const {payload,...meta}=row;return {...meta,...(payload?await unseal(env,payload,'integration:'+u.tenant_id+':'+row.id):{notes:'',documentation:''}),stale:row.connection_version!==row.code_version,automaticQuotes:false}}));return json({integrations:reviews});
+  const rows=await all(env,'SELECT c.id,c.producer_id,c.company_id,c.encrypted_payload,c.method AS access_method,c.status AS access_status,c.version AS code_version,c.updated_at AS code_updated_at,r.connection_version,r.permission,r.channel,r.technical,r.payload,r.version,r.updated_at FROM pilot_connections c LEFT JOIN work_integration_reviews r ON r.connection_id=c.id WHERE c.tenant_id=?'+(admin?'':' AND c.producer_id=?')+' ORDER BY c.created_at',u.tenant_id,...(admin?[]:[u.id]));
+  const reviews=await Promise.all(rows.map(async row=>{const {payload,encrypted_payload,...meta}=row;const connection=['mercantil','norte'].includes(row.company_id)?await unseal(env,encrypted_payload,`connection:${u.tenant_id}:${row.producer_id}:${row.company_id}:${row.code_version}`):{};return {...meta,...(payload?await unseal(env,payload,'integration:'+u.tenant_id+':'+row.id):{notes:'',documentation:''}),production:mercantilProductionView(connection),norteSandbox:norteSandboxView(connection),stale:row.connection_version!==row.code_version,automaticQuotes:false}}));return json({integrations:reviews});
  }
  if(req.method!=='POST')fail(404,'NOT_FOUND','La operación no está disponible.');
  await rate(env,'work-write:'+u.id,120);

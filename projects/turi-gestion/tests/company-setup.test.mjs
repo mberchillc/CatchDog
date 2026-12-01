@@ -24,8 +24,8 @@ async function fixture(){
  }
  return {DB,env,call,save,payload};
 }
-test('diez compañías preparadas conservan el catálogo de quince y tienen guía oficial y pasos',async()=>{
- const f=await fixture(),r=await f.call('/companies',{method:'GET'});assert.equal(r.status,200);assert.equal(r.data.companies.length,15);const primary=r.data.companies.filter(c=>c.setup?.priority);assert.equal(primary.length,10);assert.equal(new Set(primary.map(c=>c.setup.priority)).size,10);assert.ok(primary.every(c=>c.setup.documentation.startsWith('https://')&&c.setup.steps.length>=3));assert.deepEqual(primary.filter(c=>c.setup.validation).map(c=>c.id),['mercantil']);
+test('once compañías preparadas conservan el catálogo de dieciséis y tienen guía oficial y pasos',async()=>{
+ const f=await fixture(),r=await f.call('/companies',{method:'GET'});assert.equal(r.status,200);assert.equal(r.data.companies.length,16);const primary=r.data.companies.filter(c=>c.setup?.priority);assert.equal(primary.length,11);assert.equal(new Set(primary.map(c=>c.setup.priority)).size,11);assert.ok(primary.every(c=>c.setup.documentation.startsWith('https://')&&c.setup.steps.length>=3));assert.deepEqual(primary.filter(c=>c.setup.validation).map(c=>c.id),['mercantil','norte']);
  for(const c of primary){const d=await f.call('/company-setup/'+c.id,{method:'GET'});assert.equal(d.status,200);assert.equal(d.data.record.pasConfigured,false);}
 });
 test('código obligatorio y credenciales opcionales se guardan cifrados; leer devuelve sólo indicadores',async()=>{
@@ -43,10 +43,10 @@ test('campos vacíos conservan claves y código; modificar pares incompletos o C
   const bad=await f.save('mercantil',{expectedVersion:2,authorized:true,...extra});assert.equal(bad.status,400);assert.deepEqual((await f.payload()).row,before.row);
  }
 });
-test('guardar credenciales de las diez nunca llama a la compañía ni anuncia conexión',async t=>{
+test('guardar credenciales de las once nunca llama a la compañía ni anuncia conexión',async t=>{
  const f=await fixture();t.mock.method(globalThis,'fetch',async()=>{assert.fail('Saving settings must not contact an insurer');});const catalog=(await f.call('/companies',{method:'GET'})).data.companies;
  for(const c of catalog.filter(c=>c.setup?.priority)){const r=await f.save(c.id,{...base,...secret});assert.equal(r.status,201);assert.equal(r.data.record.qaAuthenticated,false);assert.equal(r.data.record.portfolioAvailable,false);}
- assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM pilot_connections').get().n,10);
+ assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM pilot_connections').get().n,11);
 });
 test('productor ajeno, organización, administrador, CSRF y compañía inválida no exponen ni reemplazan accesos',async()=>{
  const f=await fixture();await f.save('mercantil',{...base,...secret});const original=(await f.payload()).row;

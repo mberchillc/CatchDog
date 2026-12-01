@@ -1,4 +1,4 @@
-import {opaque,seal,unseal,NOW} from './security.js';
+import {opaque,seal,unseal,NOW,digest} from './security.js';
 
 export const COMPANY_API_FIELDS=['username','password','subscriptionKey','clientId','clientSecret','apiKey'];
 export function companyAccessState(payload={}){
@@ -21,7 +21,13 @@ export function mercantilProductionView(payload={}){
 }
 export function companySetupView(row,payload={}){
  const access=companyAccessState(payload),pas=String(payload.pasCode||'');
- return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload)};
+ return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload)};
+}
+export function norteSandboxView(payload={}){
+ const c=companyAccessState(payload).api,p=payload.norteSandbox||{},configured=!!(payload.pasCode&&c.clientId&&c.clientSecret&&c.apiKey);
+ const matches=configured&&p.pasCode===payload.pasCode&&p.credentialHash===digest(JSON.stringify([c.clientId,c.clientSecret,c.apiKey]));
+ const authenticated=!!(matches&&Number.isFinite(p.authenticatedAt)&&p.authenticatedAt>0),verified=!!(authenticated&&Number.isFinite(p.verifiedAt)&&p.verifiedAt>0);
+ return {configured,authenticated,verified,verifiedAt:verified?p.verifiedAt:null,producerName:verified?String(p.producerName||'').slice(0,240):'',environment:'sandbox',readOnly:true,issuanceEnabled:false};
 }
 function companyTaxId(value,fail){
  if(typeof value!=='string'||value.length>20)fail(400,'TAX_ID','Revisá el CUIT del titular.');
@@ -66,9 +72,11 @@ export async function companySetupApi(req,env,u,companyId,companies,{json,fail,f
  const active=await current(req,env);if(active.role!=='producer'||active.tenant_id!==u.tenant_id||active.id!==u.id)fail(403,'PRODUCER_ONLY','Los permisos de tu cuenta cambiaron.');
  const credentialsPresent=!!(access.portal.username||Object.values(access.api).some(Boolean));
  const keepQa=row?.status==='qa_auth_verified'&&before===JSON.stringify(access.api)&&beforePas===pas;
- const status=keepQa?'qa_auth_verified':credentialsPresent?'credentials_saved':'registered',method=keepQa?'mercantil_qa':credentialsPresent?'configuration':'pas_only';
+ const keepNorte=companyId==='norte'&&norteSandboxView(previous).authenticated&&before===JSON.stringify(access.api)&&beforePas===pas;
+ const status=keepQa?'qa_auth_verified':keepNorte?(norteSandboxView(previous).verified?'sandbox_verified':'sandbox_authenticated'):credentialsPresent?'credentials_saved':'registered',method=keepQa?'mercantil_qa':keepNorte?'norte_sandbox':credentialsPresent?'configuration':'pas_only';
  const version=(row?.version||0)+1,id=row?.id||opaque(16),stamp=NOW(),packed=companyAccessPack(previous,access,pas);
  if(!keepQa)delete packed.mercantilQaVerifiedAt;
+ if(!keepNorte)delete packed.norteSandbox;
  const encrypted=await seal(env,packed,scope+version),guard=companySessionGuard(active);
  if(row){
   const r=await run(env,'UPDATE pilot_connections SET method=?,encrypted_payload=?,status=?,version=?,authorized=1,updated_at=? WHERE id=? AND tenant_id=? AND producer_id=? AND version=? AND '+guard.sql,method,encrypted,status,version,stamp,id,u.tenant_id,u.id,row.version,...guard.values);

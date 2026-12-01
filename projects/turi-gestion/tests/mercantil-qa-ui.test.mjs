@@ -40,8 +40,8 @@ async function openCompany(w,id){w.document.querySelector(`[data-work="company-s
 function submit(w,f,value='save'){const button=f.querySelector(`button[type="submit"][value="${value}"]`);f.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:button}));}
 function fill(f){f.elements.pasCode.value='QA-PAS-0007';f.elements.portalUser.value='QA-PORTAL';f.elements.portalPassword.value='QA-PORTAL-SECRET';f.elements.api_username.value='QA-API';f.elements.api_password.value='QA-API-SECRET';if(f.elements.api_subscriptionKey)f.elements.api_subscriptionKey.value='QA-API-KEY';f.elements.authorized.checked=true;}
 
-test('PAS ve diez fichas aunque no haya códigos, con código obligatorio y acceso al portal en cada una',async()=>{
- const {dom,w}=await ui();assert.equal(w.document.querySelectorAll('[data-work="company-setup"]').length,10);
+test('PAS ve once fichas aunque no haya códigos, con código obligatorio y acceso al portal en cada una',async()=>{
+ const {dom,w}=await ui();assert.equal(w.document.querySelectorAll('[data-work="company-setup"]').length,11);
  for(const id of ['mercantil','segunda','cristobal','experta']){const f=await openCompany(w,id);assert.equal(f.elements.pasCode.required,true);assert.equal(f.elements.pasCode.maxLength,120);assert.equal(f.elements.portalPassword.type,'password');assert.ok(f.textContent.includes('Cómo obtener el acceso'));assert.equal(f.querySelectorAll('a[href^="https://"]').length>=1,true);w.document.querySelector('[data-work="close"]').click();}
  dom.window.close();
 });
