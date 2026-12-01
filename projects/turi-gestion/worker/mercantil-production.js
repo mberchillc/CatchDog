@@ -54,7 +54,7 @@ export async function mercantilProductionApi(req,env,u,id,{json,fail,first,run,a
   const updated=await run(env,'UPDATE pilot_connections SET encrypted_payload=?,version=?,updated_at=? WHERE id=? AND tenant_id=? AND producer_id=? AND version=? AND authorized=1 AND '+guard.sql,encrypted,version,stamp,id,u.tenant_id,u.id,row.version,...guard.values);
   if(updated.meta.changes!==1)fail(409,'VERSION','El acceso cambió durante la verificación. Los nuevos datos no se guardaron.');
   await audit(env,u,'connection.mercantil_production_configured',id);
-  return json({connectionVersion:version,production:mercantilProductionView({mercantilProduction:production}),...result,message:'Producción verificada para este productor. Ya podés consultar cartera, cobranzas, rechazos y comisiones. La emisión continúa deshabilitada.'});
+  return json({connectionVersion:version,production:mercantilProductionView({mercantilProduction:production}),...result,message:'Producción verificada para este productor. Podés consultar cartera, cobranzas, rechazos y comisiones. Para cotizar, inspeccionar y emitir Autos usá Formularios y emisión; allí se revisa y confirma cada orden.'});
  }
  const unchanged=await first(env,'SELECT id FROM pilot_connections WHERE id=? AND tenant_id=? AND producer_id=? AND version=? AND authorized=1 AND '+guard.sql,id,u.tenant_id,u.id,row.version,...guard.values);
  if(!unchanged)fail(409,'VERSION','El acceso cambió durante la consulta. Actualizá la configuración.');

@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-30-intake-ux-2",
+  "version": "2026-12-01-pas-workflow",
   "groups": {
     "holder": "Tomador de la póliza",
     "owner": "Titular del bien",
@@ -388,6 +388,19 @@
         "Autos"
       ],
       "clientManagedByPAS": true
+    },
+    {
+      "group": "vehicle",
+      "key": "vehicle_tracker",
+      "label": "¿Tiene rastreador instalado?",
+      "type": "select",
+      "branches": [
+        "Autos"
+      ],
+      "options": {
+        "no": "Sin rastreador",
+        "yes": "Con rastreador"
+      }
     },
     {
       "group": "vehicle",

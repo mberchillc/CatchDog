@@ -1,8 +1,9 @@
 import {seal,unseal,NOW,opaque} from './security.js';
 import {companyAccessState,companySessionGuard} from './company-setup.js';
-import {MercantilQaError,mercantilQaCredentials,mqaAccessToken,mqaAccount} from './mercantil-qa.js';
+import {MercantilQaError,mercantilQaCredentials,mqaAccessToken,mqaAccount,mercantilProductionAccessToken} from './mercantil-qa.js';
 
-// Deliberately no configurable host: this workflow can never call production.
+// Fixed hosts only. The QA entry point remains on TEST; production requires
+// its separate case workflow and verified production credentials.
 const MAQ_HOST='https://apidev.mercantilandina.com.ar';
 const maqFail=(status,code,message)=>{throw new MercantilQaError(status,code,message);};
 const maqText=v=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,'').slice(0,1000):typeof v==='number'&&Number.isFinite(v)?String(v):'';
@@ -33,22 +34,22 @@ function maqErrorText(data,credentials,token){
  for(const secret of [credentials.username,credentials.password,credentials.subscriptionKey,token])if(secret)s=s.split(secret).join('[dato resguardado]');
  return maqText(s);
 }
-async function maqHttp(path,method,data,credentials,token,{fetchImpl=fetch,timeoutMs=25000}={}){
+async function maqHttp(path,method,data,credentials,token,{fetchImpl=fetch,timeoutMs=25000}={},environment='qa'){
  const control=new AbortController(),timer=setTimeout(()=>control.abort(),timeoutMs);
  try{
-  const response=await fetchImpl(MAQ_HOST+path,{method,redirect:'manual',signal:control.signal,headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+token,'Ocp-Apim-Subscription-Key':credentials.subscriptionKey},...(method==='POST'?{body:JSON.stringify(data)}:{})});
+  const response=await fetchImpl((environment==='production'?'https://api.mercantilandina.com.ar':MAQ_HOST)+path,{method,redirect:'manual',signal:control.signal,headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+token,'Ocp-Apim-Subscription-Key':credentials.subscriptionKey},...(method==='POST'?{body:JSON.stringify(data)}:{})});
   const reader=response.body?.getReader();let raw='',size=0;const decoder=new TextDecoder();
   if(!reader)maqFail(502,'QA_RESPONSE','Mercantil TEST devolvió una respuesta sin contenido.');
   while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2*1024*1024){await reader.cancel();maqFail(502,'QA_RESPONSE','La respuesta TEST superó el tamaño permitido.');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();
   let result;try{result=JSON.parse(raw);}catch{maqFail(502,'QA_RESPONSE','Mercantil TEST respondió con HTTP '+response.status+' y un formato que requiere revisión.');}
-  if(!response.ok){const detail=maqErrorText(result,credentials,token);maqFail(response.status===429?429:422,response.status>=500&&method==='POST'?'QA_OUTCOME_UNKNOWN':'QA_PROVIDER_REJECTED','Mercantil TEST respondió HTTP '+response.status+(detail?': '+detail:'. No se confirmó la operación.'));}
+  if(!response.ok){const detail=maqErrorText(result,credentials,token);maqFail(response.status===429?429:422,response.status===401?'QA_TOKEN_REJECTED':response.status>=500&&method==='POST'?'QA_OUTCOME_UNKNOWN':'QA_PROVIDER_REJECTED','Mercantil TEST respondió HTTP '+response.status+(detail?': '+detail:'. No se confirmó la operación.'));}
   return result;
  }catch(e){if(e instanceof MercantilQaError)throw e;maqFail(control.signal.aborted?504:502,'QA_OUTCOME_UNKNOWN','No se pudo confirmar la respuesta de Mercantil TEST. Si era una operación de alta, consultá su estado antes de repetirla.');}
  finally{clearTimeout(timer);}
 }
-function maqBoundAccount(data,account){
+function maqBoundAccount(data,account,required=false){
  const value=data?.productor;
- if(value!==undefined&&mqaAccount(typeof value==='object'&&value!==null?value.id??value.cuenta:value)!==account)maqFail(502,'QA_PAS_MISMATCH','La respuesta de TEST no coincide con el productor habilitado.');
+ if((required||value!==undefined)&&mqaAccount(typeof value==='object'&&value!==null?value.id??value.cuenta:value)!==account)maqFail(502,'QA_PAS_MISMATCH','La respuesta de TEST no coincide con el productor habilitado.');
 }
 function maqQuoteBody(b,account){
  if(!b||typeof b!=='object'||Array.isArray(b))maqFail(400,'QA_FIELD','Completá la solicitud de cotización.');
@@ -64,8 +65,16 @@ function maqQuoteView(data){
  return {id:maqText(data.id),rama:data.rama,localidad:pick(data.localidad,['id','nombre','provincia','codigo_postal']),vehiculo:pick(data.vehiculo,['id','nombre','anio','valor','uso','gnc','infoauto','rastreo']),suma_asegurada:data.suma_asegurada,periodo:data.periodo,cuotas:data.cuotas,pago:pick(data.pago,['tipo_pago','descripcion']),comision:data.comision,bonificacion:data.bonificacion,advertencia:maqText(data.advertencia),fecha_cotizacion:maqText(data.fecha_cotizacion),resultado:result.map(r=>({codigo_producto:r.codigo_producto,producto:maqText(r.producto),texto:maqText(r.texto||r.descripcion),costo:r.costo,franquicia:r.franquicia,error:maqText(r.error),cantidad_cuotas:r.cantidad_cuotas,adicional:pick(r.adicional,['granizo']),inspeccion:{opciones:(r.inspeccion?.opciones||[]).slice(0,20).map(x=>({id:maqText(x.id),descripcion:maqText(x.descripcion)}))}}))};
 }
 export async function mercantilAutoQaOperation(credentials,account,action,input,state={},options={}){
+ return maqAutoOperation(credentials,account,action,input,state,options,'qa');
+}
+export async function mercantilAutoProductionOperation(credentials,account,action,input,state={},options={}){
+ try{return await maqAutoOperation(credentials,account,action,input,state,options,'production');}
+ catch(e){if(e instanceof MercantilQaError)throw new MercantilQaError(e.status,e.code.replace(/^QA_|^MERCANTIL_QA_/,'MERCANTIL_AUTO_'),e.message.replace(/Mercantil TEST/g,'Mercantil').replace(/\bTEST\b/g,'producción').replace(/\btest\b/gi,'producción').replace(/ensayo/gi,'expediente'));throw e;}
+}
+async function maqAutoOperation(credentials,account,action,input,state,options,environment){
  account=mqaAccount(account);if(!account)maqFail(400,'QA_ACCOUNT','Revisá el código PAS de Mercantil.');
- const session=await mqaAccessToken(credentials,options),call=(path,method='GET',data)=>maqHttp(path,method,data,credentials,session.token,options);
+ let session=environment==='production'?await mercantilProductionAccessToken(credentials,options):await mqaAccessToken(credentials,options);
+ const call=async(path,method='GET',data)=>{try{return await maqHttp(path,method,data,credentials,session.token,options,environment);}catch(e){if(environment!=='production'||e.code!=='QA_TOKEN_REJECTED')throw e;session=await mercantilProductionAccessToken(credentials,options,true);if(method!=='GET')throw e;return maqHttp(path,method,data,credentials,session.token,options,environment);}};
  const producers=await call('/productores/v1/');
  if(!Array.isArray(producers?.datos)||producers.datos.filter(p=>mqaAccount(p.cuenta)===account).length!==1)maqFail(409,'QA_PAS_MISMATCH','El acceso de TEST no confirmó una única cuenta para este productor.');
  const next={...state,account};let result;
@@ -81,10 +90,11 @@ export async function mercantilAutoQaOperation(credentials,account,action,input,
   result={datos:data.datos.map(x=>({esquema:maqText(x.esquema),comision:x.comision,bonificacion:x.bonificacion,recargo:x.recargo,descripcion:maqText(x.descripcion)}))};next.schemes=result.datos;
  }else if(action==='quote'){
   const body=maqQuoteBody(input,account);
+  if(environment==='production'&&(body.vehiculo.uso!==1||body.vehiculo.rastreo!==0||body.iva!==5||body.pago.tipo_pago!=='C'))maqFail(400,'QA_SCOPE','Este circuito admite Autos de uso particular, sin rastreador, consumidor final y pago por convenio.');
   if(!state.vehicles?.datos?.some(v=>v.infoauto===body.vehiculo.infoauto)||state.vehicles.year!==body.vehiculo.anio)maqFail(409,'QA_CATALOG','Buscá primero el vehículo y año en el catálogo TEST.');
   if(!state.schemes?.some(s=>s.comision===body.comision&&s.bonificacion===body.bonificacion))maqFail(409,'QA_SCHEME','Elegí comisión y bonificación entre los esquemas TEST habilitados.');
   if(state.quote)maqFail(409,'QA_QUOTE_EXISTS','Este ensayo ya tiene una cotización. Prepará otro ensayo para conservar sus resultados.');
-  const data=await call('/cotizaciones/v2/auto','POST',body);maqBoundAccount(data,account);result=maqQuoteView(data);next.quote=result;next.quoteInput=body;next.inspectionRequired=false;delete next.inspection;delete next.subscription;delete next.requestStatus;
+  const data=await call('/cotizaciones/v2/auto','POST',body);maqBoundAccount(data,account,environment==='production');result=maqQuoteView(data);next.quote=result;next.quoteInput=body;next.inspectionRequired=false;delete next.inspection;delete next.subscription;delete next.requestStatus;
  }else if(action==='reconcileInspection'){
   const pending=state.unresolved;
   if(!state.quote||pending?.action!=='inspection'||pending.id!==input?.operationId||state.quote.id!==input?.quoteId||input?.confirmed!==true)maqFail(409,'QA_RECONCILE','Confirmá una respuesta de Mercantil correspondiente a este intento de inspección pendiente.');
@@ -101,6 +111,7 @@ export async function mercantilAutoQaOperation(credentials,account,action,input,
   const body={opcion:maqString(input.opcion,'modalidad',/^[A-Z_0-9]{1,50}$/),dominio:maqString(input.dominio,'patente',/^[A-Z0-9]{6,7}$/),apellido:maqString(input.apellido,'apellido',/^[\p{L} .'-]{1,100}$/u),nombre:maqString(input.nombre,'nombre',/^[\p{L} .'-]{1,100}$/u)};
   const data=await call('/suscripciones/v2/inspecciones/auto/'+encodeURIComponent(state.quote.id),'POST',body);
   const link=new URL(data?.url);if(link.protocol!=='https:'||link.username||link.password)maqFail(502,'QA_RESPONSE','La inspección TEST devolvió un enlace no válido.');
+  if(environment==='production'&&(!(link.hostname==='barbara.com.ar'||link.hostname.endsWith('.barbara.com.ar'))||/^tst\.|^test\./.test(link.hostname)))maqFail(502,'QA_RESPONSE','La inspección de producción no devolvió un enlace autorizado de Bárbara.');
   result=maqInspectionView({codigo_producto:product.codigo_producto,url:link.href,estado:'enlace_generado',completed:false});next.inspection=result;next.inspectionRequired=true;
  }else if(action==='activities'){
   // Official api-generales / get-actividades, checked in the authenticated
@@ -128,7 +139,7 @@ export async function mercantilAutoQaOperation(credentials,account,action,input,
   if(!maqText(data?.id)||Number(data.dni)!==dni||data.sexo!==sexo)maqFail(502,'QA_RESPONSE','El alta de tomador TEST no devolvió una identidad coincidente.');
   result={id:maqText(data.id),nombre:maqText(data.nombre),apellido:maqText(data.apellido),created:true};next.holder={...result,dni,sexo};
  }else if(action==='existingClient'){
-  if(state.holder||state.quote||state.subscription)maqFail(409,'QA_CLIENT_EXISTS','Para usar otro tomador prepará un ensayo nuevo.');
+  if(state.holder||state.subscription||(environment==='qa'&&state.quote))maqFail(409,'QA_CLIENT_EXISTS','Para usar otro tomador prepará un ensayo nuevo.');
   const dni=maqInt(input?.dni,'DNI del tomador de prueba',1,999999999),sexo=maqString(input?.sexo,'sexo registral',/^[MF]$/);
   const data=await call('/clientes/v1/personas?'+new URLSearchParams({dni:String(dni),sexo}));
   if(!maqText(data?.id)||Number(data.dni)!==dni||data.sexo!==sexo)maqFail(502,'QA_CLIENT_MISMATCH','Mercantil TEST no confirmó la identidad del tomador consultado.');
@@ -147,9 +158,15 @@ export async function mercantilAutoQaOperation(credentials,account,action,input,
   if(!product)maqFail(409,'QA_PRODUCT','Elegí una cobertura válida de esta cotización TEST.');
   if(state.subscription)maqFail(409,'QA_ALREADY_SENT','Esta cotización ya tiene una suscripción TEST. Consultá su estado.');
   if(state.holder&&(state.holder.dni!==input?.tomador?.dni||state.holder.sexo!==input?.tomador?.sexo))maqFail(409,'QA_CLIENT_MISMATCH','El tomador no coincide con el creado para este ensayo TEST.');
+  if(environment==='production'){
+   if(!state.holder?.id)maqFail(409,'QA_CLIENT','Primero vinculá el tomador de este expediente.');
+   const holder=await call('/clientes/v1/personas?'+new URLSearchParams({dni:String(state.holder.dni),sexo:state.holder.sexo}));
+   if(String(holder?.id)!==String(state.holder.id)||Number(holder.dni)!==state.holder.dni||holder.sexo!==state.holder.sexo)maqFail(409,'QA_CLIENT_MISMATCH','Mercantil no confirmó la identidad del tomador de este expediente.');
+   if(holder.estado!=='ACTIVO'||Number(holder.iva?.inscripcion?.id)!==5)maqFail(409,'QA_CLIENT','Este circuito requiere un tomador ACTIVO y consumidor final confirmado por Mercantil.');
+  }
   // The documented CONVENIO example requires no bank/card data. No debit is created here.
   const body={codigo_producto:product.codigo_producto,pago:{tipoPago:'CONVENIO'},tomador:{dni:maqInt(input?.tomador?.dni,'DNI',1,999999999),sexo:maqString(input?.tomador?.sexo,'sexo registral',/^[MF]$/)},vehiculo:{dominio:maqString(input?.vehiculo?.dominio,'patente',/^[A-Z0-9]{6,7}$/),chasis:maqString(input?.vehiculo?.chasis,'chasis',/^[A-Z0-9]{8,30}$/),motor:maqString(input?.vehiculo?.motor,'motor',/^[A-Z0-9]{4,30}$/)}};
-  const data=await call('/suscripciones/v2/auto/'+encodeURIComponent(state.quote.id),'POST',body);maqBoundAccount(data,account);
+  const data=await call('/suscripciones/v2/auto/'+encodeURIComponent(state.quote.id),'POST',body);maqBoundAccount(data,account,environment==='production');
   if(!maqText(data?.solicitud)&&!maqText(data?.poliza))maqFail(502,'QA_RESPONSE','Mercantil TEST no confirmó un número de solicitud ni de póliza.');
   result={solicitud:maqText(data.solicitud),poliza:maqText(data.poliza),estado_solicitud:maqText(data.estado_solicitud?.descripcion??data.estado_solicitud),codigo_estado:maqText(data.estado_solicitud?.codigo),fecha_solicitud:maqText(data.fecha_solicitud),fecha_vigencia:maqText(data.fecha_vigencia),issued:!!maqText(data.poliza)&&Number(data.poliza)>0&&data.estado_solicitud?.codigo==='E'};next.subscription=result;
  }else if(action==='requests'){
@@ -162,8 +179,22 @@ export async function mercantilAutoQaOperation(credentials,account,action,input,
   // available in TEST. Keep the supported request list; do not call history.
   result.historiaDisponible=false;
   next.requestStatus=result;
+  if(environment==='production'&&state.subscription){const match=result.coincidencias.find(x=>x.solicitud===state.subscription.solicitud&&Number(x.poliza)>0&&x.codigo_estado==='E');if(match)next.subscription={...state.subscription,poliza:match.poliza,estado_solicitud:match.estado,codigo_estado:'E',issued:true};}
+ }else if(environment==='production'&&['policy','policyDocument'].includes(action)){
+  const id=state.subscription?.issued&&state.subscription.poliza;
+  if(!/^\d{1,12}$/.test(String(id||'')))maqFail(409,'QA_POLICY','Mercantil debe confirmar primero la póliza emitida.');
+  const data=await call('/polizas/v1/'+id+'/0');
+  if(String(data?.poliza)!==String(id)||mqaAccount(data.productor?.id)!==account||Number(data.tomador?.dni)!==state.holder?.dni||data.tomador?.sexo!==state.holder?.sexo)maqFail(502,'QA_PAS_MISMATCH','La póliza de Mercantil no coincide con el productor y el tomador del expediente.');
+  result={number:String(id),endorsement:0,from:maqText(data.desde).slice(0,10),to:maqText(data.hasta).slice(0,10),risk:maqText(data.bien),coverage:maqText(data.cobertura),amount:data.costo?.premio,currency:maqText(data.costo?.moneda),payment:maqText(data.pago),checkedAt:NOW()};
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(result.from)||!/^\d{4}-\d{2}-\d{2}$/.test(result.to)||result.to<result.from||!Number.isFinite(result.amount)||result.amount<0||result.amount>10000000000||!['ARS','USD'].includes(result.currency))maqFail(502,'QA_RESPONSE','Mercantil no devolvió vigencia e importes válidos para registrar la póliza.');
+  next.policy=result;
+  if(action==='policyDocument'){
+   const document=await call('/polizas/v1/'+id+'/0/poliza');let link;try{link=new URL(document?.url);}catch{maqFail(502,'QA_RESPONSE','Mercantil no devolvió el enlace de la póliza.');}
+   if(link.protocol!=='https:'||link.username||link.password||!(link.hostname==='mercantilandina.com.ar'||link.hostname.endsWith('.mercantilandina.com.ar')))maqFail(502,'QA_RESPONSE','El documento de Mercantil requiere verificar su dominio antes de abrirlo.');
+   result={...result,documentUrl:link.href};
+  }
  }else maqFail(400,'QA_ACTION','Elegí una operación de Automotores TEST.');
- return {environment:'qa',productionReady:false,action,result,state:next};
+ return {environment,productionReady:environment==='production',action,result,state:next};
 }
 export async function mercantilAutoQaApi(req,env,u,id,{json,fail,first,run,audit,body,rate,current}){
  if(u.role!=='producer')fail(403,'PRODUCER_ONLY','Abrí el espacio del productor para ensayar.');

@@ -185,7 +185,7 @@ async function privateApi(req,env,companies,u,{audit,current,rate}){
  const path=new URL(req.url).pathname;
  if(path==='/api/pilot/assistants'||path.startsWith('/api/pilot/assistants/'))return assistantsApi(req,env,u,{json,fail,first,all,run,audit,body,rate,current});
  if(path==='/api/pilot/documents'||path.startsWith('/api/pilot/documents/'))return documentsApi(req,env,u,{json,fail,stmt,first,all,run,audit,body,rate,current});
- if(path.startsWith('/api/pilot/work/'))return workspaceApi(req,env,u,companies,{json,fail,stmt,first,all,run,audit,body,rate});
+ if(path.startsWith('/api/pilot/work/'))return workspaceApi(req,env,u,companies,{json,fail,stmt,first,all,run,audit,body,rate,current});
  if(path==='/api/pilot/auth/email/start'&&req.method==='POST'){
   if(!mailReady(env))fail(503,'EMAIL_NOT_CONFIGURED','La recuperación por correo todavía no está habilitada.');const b=await body(req),email=normalizeEmail(b.email);if(!email)fail(400,'EMAIL_INVALID','Revisá el correo electrónico.');await rate(env,'email-verify:'+u.id,3,3600000);const id=await newChallenge(env,u,'verify_email',email);return json({challengeId:id,message:'Enviamos un código para confirmar tu correo.'});
  }

@@ -17,7 +17,7 @@ export function companySessionGuard(u,stamp=NOW()){
 export function mercantilProductionView(payload={}){
  const p=payload.mercantilProduction||{},c=p.credentials||{},pas=String(p.pasCode||'');
  const configured=!!(c.username&&c.password&&c.subscriptionKey&&pas),verified=configured&&p.verifiedPasCode===pas&&Number.isFinite(p.verifiedAt)&&p.verifiedAt>0;
- return {configured,verified,verifiedAt:verified?p.verifiedAt:null,producerName:verified?String(p.producerName||'').slice(0,240):'',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',readOnly:true,issuanceEnabled:false};
+ return {configured,verified,verifiedAt:verified?p.verifiedAt:null,producerName:verified?String(p.producerName||'').slice(0,240):'',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',readOnly:false,issuanceEnabled:verified,issuanceWorkflow:'emission',issuanceScope:'Autos · persona física, DNI, consumidor final, titular, uso particular, sin rastreador y cuponera por convenio'};
 }
 export function companySetupView(row,payload={}){
  const access=companyAccessState(payload),pas=String(payload.pasCode||'');

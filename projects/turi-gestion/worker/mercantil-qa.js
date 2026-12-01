@@ -24,6 +24,10 @@ export function mercantilQaCredentials(input){
 export async function mqaAccessToken(credentials,{fetchImpl=fetch,timeoutMs=8000}={}){
  return mqaTokenRequest(credentials,{fetchImpl,timeoutMs},'qa');
 }
+export async function mercantilProductionAccessToken(credentials,options={},refresh=false){
+ if(refresh)mqaProductionTokens.delete(await mqaProductionCacheKey(credentials));
+ return mqaProductionToken(credentials,options);
+}
 async function mqaTokenRequest(credentials,{fetchImpl=fetch,timeoutMs=8000}={},environment){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
