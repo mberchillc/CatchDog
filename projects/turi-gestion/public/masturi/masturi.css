@@ -65,3 +65,5 @@ h1{font-size:clamp(58px,7.1vw,108px);letter-spacing:-.045em;margin:0 0 28px;max-
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.button,.product-card{transition:none!important}}
 @media(max-width:1050px){.footer-powered{align-items:flex-start}}
+
+.customer-live,.live-catalog{padding:1.5rem;border:1px solid #b4cdd9;background:#fffdf9;margin:1.5rem 0}.customer-live h4,.live-catalog h4{font-size:1.4rem;margin:0 0 1rem}.customer-live dl{display:grid;grid-template-columns:1fr auto;gap:.75rem}.live-options label,.customer-consent{display:flex;gap:.75rem;align-items:flex-start;padding:1rem;border:1px solid #d6d7d1;margin:.75rem 0}.live-options input,.customer-consent input{width:auto;flex-shrink:0}.customer-live button{margin:.5rem 0}.live-catalog label{display:block;margin-top:1rem}.customer-live [role=status]{margin:1rem 0;font-weight:500}

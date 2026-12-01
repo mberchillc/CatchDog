@@ -1,7 +1,7 @@
 'use strict';
 window.TuriEmission=(()=>{
  const F=window.TuriIntakeFields,esc=F.esc,money=(n,c='ARS')=>new Intl.NumberFormat('es-AR',{style:'currency',currency:c}).format(n/100),date=n=>new Date(n).toLocaleDateString('es-AR');
- const labels={approved:'Aprobado por el Productor',insurer_pending:'Operación en curso',insurer_requested:'Solicitud en la compañía',issued:'Póliza emitida',draft:'Borrador',awaiting_client:'Esperando al cliente',received:'Respuesta recibida',reviewed:'Revisado e incorporado',pending:'Pendiente',reported_paid:'Pago informado',insurer_confirmed:'Confirmado según compañía',rejected:'Rechazado'};
+ const labels={customer_approved:'Propuesta aprobada',customer_denied:'Propuesta denegada',approved:'Aprobado por el Productor',insurer_pending:'Operación en curso',insurer_requested:'Solicitud en la compañía',issued:'Póliza emitida',draft:'Borrador',awaiting_client:'Esperando al cliente',received:'Respuesta recibida',reviewed:'Revisado e incorporado',pending:'Pendiente',reported_paid:'Pago informado',insurer_confirmed:'Confirmado según compañía',rejected:'Rechazado'};
  let ctx,generation=0,state,previewURL='';
  const blank=()=>({rows:[],schema:null,record:null,data:{owner_same:'yes'},branch:'Autos',title:'',companyId:'',clientId:'',proposal:'',notes:'',ownerId:'',busy:false,error:'',notice:'',dirty:false,shareUrl:'',collections:[],history:[],receiptFile:null,receiptUploadId:null,workflowStep:0,providerDraft:{},policyDocumentUrl:''});
  window.addEventListener('beforeunload',e=>{if(state?.dirty||state?.busy){e.preventDefault();e.returnValue='';}});
@@ -45,11 +45,11 @@ window.TuriEmission=(()=>{
   }catch(e){if(turn===generation)state.error=e.message;}finally{if(turn===generation){state.busy=false;paint();}}
  }
  async function action(kind,button){
-  if(state.busy)return;read();const orderConfirmed=document.querySelector('#mercantil-order-confirm')?.checked===true,finalReviewed=document.querySelector('#emission-final-reviewed')?.checked===true,turn=generation;state.busy=true;state.error='';paint();
+  if(state.busy)return;read();const customerReason=document.querySelector('#customer-decision-reason')?.value||'';const orderConfirmed=document.querySelector('#mercantil-order-confirm')?.checked===true,finalReviewed=document.querySelector('#emission-final-reviewed')?.checked===true,turn=generation;state.busy=true;state.error='';paint();
   try{
    if(kind==='save'){await save();if(turn!==generation)return;}
    if(kind==='share'||kind==='share-verify'){const r=await call('/'+state.record.id+'/share','POST',{expectedVersion:state.record.version,...(kind==='share-verify'?{verification:true}:{})});if(turn!==generation)return;setRecord(r.record);state.shareUrl=r.url;state.workflowStep=0;state.notice=kind==='share-verify'?'Planilla actualizada preparada para verificación final. El enlace contiene datos personales: compartilo sólo con este cliente.':'Enlace preparado. El cliente completará sus datos y podrá devolver una constancia PDF o un enlace.';}
-   if(kind==='approve'){const r=await call('/'+state.record.id+'/approve','POST',{expectedVersion:state.record.version,reviewed:finalReviewed});if(turn!==generation)return;setRecord(r.record);state.notice='Planilla aprobada por el Productor. Ya podés revisar la orden con Mercantil.';}
+   if(['customer-approve','customer-deny','reuse-customer-quote'].includes(kind)){if(state.dirty)await save();const r=await call('/'+state.record.id+'/'+(kind==='reuse-customer-quote'?'reuse-customer-quote':'customer-review'),'POST',{expectedVersion:state.record.version,confirmed:true,decision:kind==='customer-approve'?'approved':'denied',reason:customerReason});if(turn!==generation)return;setRecord(r.record);state.notice=kind==='customer-deny'?'Propuesta denegada. La comunicación con el cliente queda a tu cargo.':'Revisión guardada. La emisión se confirma por separado.';}if(kind==='approve'){const r=await call('/'+state.record.id+'/approve','POST',{expectedVersion:state.record.version,reviewed:finalReviewed});if(turn!==generation)return;setRecord(r.record);state.notice='Planilla aprobada por el Productor. Ya podés revisar la orden con Mercantil.';}
    if(kind==='mercantil-run'||kind==='mercantil-document'){
     const confirmed=orderConfirmed;
     if(state.dirty)await save();if(turn!==generation)return;

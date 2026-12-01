@@ -14,5 +14,8 @@ for(const name of ['index.html','masturi.css','masturi.js']){
 }
 for(const name of ['logo.png','plus-turi.svg','plus-turi-inverse.svg','plus-turi-avatar.svg','plus-turi-avatar.png','turi-catchdog.svg','turi-catchdog-inverse.svg','turi-catchdog-avatar.svg','turi-catchdog-avatar.png','catchdog-head.png','agente-turi.webp','RecoletaBold.woff2','GraphikLight.woff2','GraphikMedium.woff2'])await copyFile('public/assets/'+name,path.join(site,'assets',name));
 await cp('public/assets/insurers',path.join(site,'assets','insurers'),{recursive:true});
+for(const name of ['customer-quote.js','customer-proposal-pdf.js'])await copyFile('public/'+name,path.join(site,name));
+await mkdir(path.join(site,'vendor'),{recursive:true});await copyFile('public/vendor/pdf-lib.min.js',path.join(site,'vendor','pdf-lib.min.js'));
+const htmlPath=path.join(site,'index.html');let html=await readFile(htmlPath,'utf8');for(const name of ['customer-quote.js','customer-proposal-pdf.js','vendor/pdf-lib.min.js'])html=html.replaceAll('/'+name,'/masturi/'+name);await writeFile(htmlPath,html);
 await copyFile('docs/MAS_TURI_HOSTING.md',path.join(root,'INSTALACION.md'));
 console.log('Landing portable preparada en '+root);

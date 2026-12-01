@@ -3,7 +3,7 @@ import {archiveActiveSQL,requireUnarchived} from './record-archive.js';
 import {opaque,digest,equal,seal,unseal,sealFile,unsealFile,NOW} from './security.js';
 import {documentType,documentUsageSQL,documentUsageArgs} from './documents.js';
 import IS_SCHEMA from '../public/intake-schema.json' with {type:'json'};
-import {emissionSnapshotHash,emissionProviderDraft} from './emission-state.js';
+import {emissionSnapshotHash,emissionProviderDraft,emissionMercantilRiskHash} from './emission-state.js';
 import {mercantilEmissionApi} from './mercantil-emission.js';
 const IS_ID=/^[A-Za-z0-9_-]{10,80}$/,IS_MAX_FILE=10*1024*1024;
 const isAAD=r=>'emission:'+r.tenant_id+':'+r.owner_id+':'+r.id;
@@ -136,7 +136,26 @@ export async function emissionApi(req,env,u,companies,H){
   await run(env,'INSERT INTO work_emission_history(case_id,version,payload,created_at) VALUES(?,1,?,?)',id,cipher,stamp);await audit(env,u,'emission.created',id);return json({record:await full(await get(id))},201);
  }
  const p=await decode(r),action=parts[1]||'save';
+ if(p.expressClaim&&NOW()-(p.customerProposal?.express?.activatedAt||0)<60000)fail(409,'EXPRESS_PENDING','El aviso Express se está preparando. Esperá su resultado antes de modificar el trámite.');
+ if(p.expressClaim)delete p.expressClaim;
  if(p.mercantilProduction?.operation?.status==='pending')fail(409,'CASE_BUSY','Esperá el resultado de Mercantil antes de modificar el expediente.');
+ if(action==='customer-review'||action==='reuse-customer-quote'){
+  if(u.role!=='producer'||u.id!==r.owner_id||p.customerProposal?.reviewerId!==u.id)fail(403,'PRODUCER_ONLY','Esta revisión corresponde al Productor asignado.');
+  if(p.mercantilProduction?.subscription)fail(409,'SENT','La solicitud ya fue enviada a la aseguradora.');
+  if(b.confirmed!==true)fail(400,'REVIEW','Confirmá la revisión de esta propuesta.');
+  const next={...p};let status=r.status;
+  if(action==='customer-review'){
+   if(!['approved','denied'].includes(b.decision))fail(400,'DECISION','Elegí aprobar o denegar la propuesta.');
+   const reason=text(b.reason,1500);if(b.decision==='denied'&&!reason)fail(400,'REASON','Dejá el motivo de la denegación para el seguimiento del caso.');
+   next.customerDecision={status:b.decision,reason,at:NOW(),actorId:u.delegation?.actorId||u.id};delete next.finalApproval;status=b.decision==='denied'?'customer_denied':'customer_approved';
+  }else{
+   if(p.customerDecision?.status!=='approved'||!p.customerQuoteSnapshot?.state?.quote||p.customerQuoteSnapshot.expiresAt<NOW()||p.mercantilProduction?.quote)fail(409,'QUOTE','La propuesta debe estar aprobada y vigente, sin otra cotización en curso.');
+   const keys=['vehicle_year','vehicle_postal','vehicle_gnc','vehicle_tracker','vehicle_usage','vehicle_brand','vehicle_model','holder_tax'];if(keys.some(k=>(p.data?.[k]||'')!==(p.customerOriginalRisk?.[k]||'')))fail(409,'RISK_CHANGED','El riesgo cambió desde la cotización del cliente. Obtené una nueva cotización antes de emitir.');
+   next.mercantilProduction={...p.customerQuoteSnapshot.state,dataHash:emissionMercantilRiskHash(r,p),sourceCustomerQuote:p.customerProposal.quoteId};
+  }
+  const stamp=NOW(),cipher=await seal(env,next,isAAD(r)),claim=opaque(24),saved=await env.DB.batch([stmt(env,'UPDATE work_emission_cases SET payload=?,status=?,claim_token=?,version=version+1,updated_at=? WHERE id=? AND owner_id=? AND tenant_id=? AND version=?',cipher,status,claim,stamp,r.id,r.owner_id,r.tenant_id,version(b.expectedVersion)),stmt(env,'INSERT OR IGNORE INTO work_emission_history(case_id,version,payload,created_at) SELECT id,version,payload,updated_at FROM work_emission_cases WHERE id=? AND claim_token=?',r.id,claim)]);
+  if(saved[0].meta.changes!==1)fail(409,'VERSION','El trámite cambió. Recuperá su última versión.');await audit(env,u,'emission.'+action+(b.decision?'_'+b.decision:''),r.id);return json({record:await full(await get(r.id))});
+ }
  if(action==='share'){
   version(b.expectedVersion);if(p.acceptedOffer&&p.acceptedOffer.companyId!==r.company_id)fail(409,'QUOTE_COMPANY','La compañía del caso difiere de la propuesta aceptada. Revisá la propuesta antes de compartir.');if(r.response_id&&b.verification!==true)fail(409,'RESPONSE_EXISTS','Elegí reenviar para verificación final para conservar la respuesta anterior.');
   if(p.mercantilProduction?.subscription?.issued)fail(409,'POLICY_ISSUED','La póliza ya fue emitida. Prepará un caso nuevo para otra solicitud.');

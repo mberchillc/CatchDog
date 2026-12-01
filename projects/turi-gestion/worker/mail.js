@@ -1,4 +1,12 @@
 export const mailReady=env=>!!env.RESEND_API_KEY&&!!env.TURI_MAIL_FROM;
+export async function deliverCustomerReview(env,{email,id,caseId,express=false}){
+ if(!mailReady(env)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[A-Za-z0-9_-]{10,80}$/.test(caseId))throw Error('MAIL_NOT_CONFIGURED');
+ const link=new URL('/privado/',env.TURI_PUBLIC_URL||'https://turi-gestion-dev.pages.dev');link.hash='view=emission&case='+encodeURIComponent(caseId);
+ const subject=express?'Aprobación Express pendiente':'Propuesta de seguro pendiente de aprobación';
+ const text=(express?'Un cliente activó Aprobación Express. Revisá este trámite con prioridad. La respuesta comprometida es de una hora dentro del horario de 9 a 19, hora de Argentina. El adicional presupuestado es 5% de la primera cuota, pendiente de confirmar su cobro con la compañía. Este aviso no acredita un pago.':'Un cliente solicitó la revisión de una propuesta. El plazo habitual informado es de 24 a 48 horas hábiles.')+'\n\nAbrí el trámite desde tu cuenta de Productor:\n'+link.href+'\n\nPodés aprobar o denegar la propuesta. La propuesta preliminar no es una póliza y no confirma cobertura. La comunicación con el cliente queda a tu cargo.\n\nTuri Gestión';
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'turi-proposal-'+id},body:JSON.stringify({from:env.TURI_MAIL_FROM,to:[email],subject,text}),signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error('MAIL_DELIVERY_FAILED');const d=await r.json();if(!d.id)throw Error('MAIL_DELIVERY_FAILED');return d.id;
+}
 export async function deliverCode(env,{email,code,kind,id}){
  if(!mailReady(env))throw new Error('MAIL_NOT_CONFIGURED');
  if(!/^\d{6}$/.test(code)||!['recovery','verify_email'].includes(kind))throw new Error('MAIL_INVALID');

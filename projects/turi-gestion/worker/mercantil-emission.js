@@ -26,6 +26,7 @@ export async function mercantilEmissionApi(req,env,u,r,H){
  if(!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion!==r.version)fail(409,'VERSION','El expediente cambió. Recuperá su versión guardada.');
  if(!meActions.has(b.action)||b.credentials!==undefined||b.account!==undefined||b.url!==undefined)fail(400,'ACTION','Elegí una operación disponible de Mercantil.');
  if(!connected)fail(409,'MERCANTIL_ACCESS','Guardá y verificá primero el acceso de producción en Compañías.');
+ if(p.customerProposal&&['review','subscribe'].includes(b.action)&&p.customerDecision?.status!=='approved')fail(409,'CUSTOMER_REVIEW','Aprobá la propuesta del cliente antes de preparar la emisión.');
  if(r.branch!=='Autos'||r.company_id!=='mercantil')fail(409,'MERCANTIL_SCOPE','Este circuito corresponde a Autos de Mercantil.');
  if(s.operation?.status==='pending'){
   if(NOW()-s.operation.startedAt<3*60000||!['requests','clientStatus','policy','policyDocument'].includes(b.action))fail(409,'BUSY','Hay una operación en curso. Consultá el resultado guardado antes de continuar.');

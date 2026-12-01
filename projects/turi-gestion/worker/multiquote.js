@@ -171,6 +171,7 @@ export async function multiquoteApi(req,env,u,path,{json,fail,body,rate,first,ru
  }
  if(path==='/multiquote/request'){
   const previous=b.id?await find(String(b.id)):null,owner=previous?.owner_id||u.id;
+  if(previous){const prior=await mqIntakeView(env,previous);if(prior.customerProposal)fail(409,'CUSTOMER_PROPOSAL','Esta propuesta de cliente ya tiene un trámite de revisión. Continuá allí para conservar la cotización y su atribución.');if(prior.liveQuote?.status==='pending'&&NOW()-previous.created_at<3*60000)fail(409,'QUOTE_PENDING','Esperá el resultado de la cotización antes de editar este pedido.');}
   if(b.ownerId&&b.ownerId!==owner)fail(403,'OWNER','El pedido debe conservar su productor titular.');
   if(b.description!=null&&(typeof b.description!=='string'||b.description.length>2000))fail(400,'FIELD','La descripción puede tener hasta 2000 caracteres.');
   const risk=mqValidateRisk(b.risk),details=mqValidateDetails(b.details),commercial=mqCommercial(b.commercial);
