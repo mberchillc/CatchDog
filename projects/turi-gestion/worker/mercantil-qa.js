@@ -5,6 +5,8 @@ import {companyAccessState,companyAccessPack,companySessionGuard} from './compan
 // A token alone does not prove PAS attribution or permission to issue a policy.
 // Read-only QA requests below verify the stored account before querying cartera.
 export const MQA_TOKEN_URL='https://apidev.mercantilandina.com.ar/credenciales/v2/';
+const MQA_PRODUCTION_ORIGIN='https://api.mercantilandina.com.ar';
+const mqaProductionTokens=new Map();
 export class MercantilQaError extends Error {
  constructor(status,code,message){super(message);this.status=status;this.code=code;}
 }
@@ -20,9 +22,12 @@ export function mercantilQaCredentials(input){
  return {username,password,subscriptionKey};
 }
 export async function mqaAccessToken(credentials,{fetchImpl=fetch,timeoutMs=8000}={}){
+ return mqaTokenRequest(credentials,{fetchImpl,timeoutMs},'qa');
+}
+async function mqaTokenRequest(credentials,{fetchImpl=fetch,timeoutMs=8000}={},environment){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
-  const response=await fetchImpl(MQA_TOKEN_URL,{
+  const response=await fetchImpl(environment==='production'?MQA_PRODUCTION_ORIGIN+'/credenciales/v2/':MQA_TOKEN_URL,{
    // Workers supports manual/follow, not redirect:error. Reject 3xx below.
    method:'POST',redirect:'manual',signal:controller.signal,
    headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json','Ocp-Apim-Subscription-Key':credentials.subscriptionKey},
@@ -39,12 +44,31 @@ export async function mqaAccessToken(credentials,{fetchImpl=fetch,timeoutMs=8000
   if(typeof payload?.access_token!=='string'||!payload.access_token.length||payload.access_token.length>16384||/\s/.test(payload.access_token)||(payload.token_type&&String(payload.token_type).toLowerCase()!=='bearer'))
    mqaFail(502,'MERCANTIL_QA_RESPONSE','La respuesta de Mercantil no permitió confirmar un token API válido.');
   // Private server-only value; public operations return an explicit allowlist.
-  return {token:payload.access_token,authenticatedAt:NOW()};
+  const stamp=NOW(),ttl=Number(payload.expires_in);
+  return {token:payload.access_token,authenticatedAt:stamp,expiresAt:stamp+Math.min(Number.isFinite(ttl)&&ttl>0?ttl:3600,3600)*1000};
  }catch(e){
   if(e instanceof MercantilQaError)throw e;
   if(controller.signal.aborted)mqaFail(504,'MERCANTIL_QA_TIMEOUT','Mercantil no respondió a tiempo. La autenticación de prueba sigue pendiente.');
   mqaFail(502,'MERCANTIL_QA_UNAVAILABLE','No pudimos confirmar la comunicación con Mercantil. La autenticación de prueba sigue pendiente.');
  }finally{clearTimeout(timer);}
+}
+
+async function mqaProductionCacheKey(credentials){
+ const data=new TextEncoder().encode(JSON.stringify(['production',credentials.username,credentials.password,credentials.subscriptionKey]));
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function mqaProductionToken(credentials,options){
+ const key=await mqaProductionCacheKey(credentials),entry=mqaProductionTokens.get(key);
+ if(entry?.promise)return entry.promise;
+ if(entry?.session&&entry.session.expiresAt>NOW()+60000)return entry.session;
+ const pending={};
+ pending.promise=mqaTokenRequest(credentials,options,'production').then(session=>{
+  if(mqaProductionTokens.get(key)===pending)mqaProductionTokens.set(key,{session});
+  return session;
+ }).catch(e=>{if(mqaProductionTokens.get(key)===pending)mqaProductionTokens.delete(key);throw e;});
+ mqaProductionTokens.delete(key);mqaProductionTokens.set(key,pending);
+ while(mqaProductionTokens.size>32)mqaProductionTokens.delete(mqaProductionTokens.keys().next().value);
+ return pending.promise;
 }
 
 export async function mercantilQaAuthenticate(credentials,options={}){
@@ -74,11 +98,11 @@ function mqaReadQuery(input,storedAccount){
  if(service==='comisiones'&&(!Number.isSafeInteger(branch)||branch<1||branch>999))mqaFail(400,'MERCANTIL_QA_BRANCH','Para consultar comisiones indicá el número de rama informado por Mercantil.');
  return {account,service,page,from:input.from,to:input.to,branch};
 }
-async function mqaGetJson(path,credentials,token,{fetchImpl=fetch,timeoutMs=20000}={}){
+async function mqaGetJson(path,credentials,token,{fetchImpl=fetch,timeoutMs=20000}={},environment='qa'){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
   // Paths are built exclusively from the fixed service allowlist and validated fields.
-  const response=await fetchImpl('https://apidev.mercantilandina.com.ar'+path,{method:'GET',redirect:'manual',signal:controller.signal,headers:{Accept:'application/json',Authorization:'Bearer '+token,'Ocp-Apim-Subscription-Key':credentials.subscriptionKey}});
+  const response=await fetchImpl((environment==='production'?MQA_PRODUCTION_ORIGIN:'https://apidev.mercantilandina.com.ar')+path,{method:'GET',redirect:'manual',signal:controller.signal,headers:{Accept:'application/json',Authorization:'Bearer '+token,'Ocp-Apim-Subscription-Key':credentials.subscriptionKey}});
   if(response.status===401)mqaFail(422,'MERCANTIL_QA_TOKEN','Mercantil no aceptó el acceso de prueba para este servicio. Revisá el permiso del usuario API.');
   if(response.status===403)mqaFail(403,'MERCANTIL_QA_SERVICE_PERMISSION','La suscripción o el usuario API no tienen habilitado este servicio de prueba.');
   if(response.status===429)mqaFail(429,'MERCANTIL_QA_RATE_LIMIT','Mercantil pidió esperar antes de volver a consultar.');
@@ -103,16 +127,30 @@ function mqaRecord(record,service,account){
 }
 
 export async function mercantilQaRead(credentials,storedAccount,input={},options={}){
- const query=mqaReadQuery(input,storedAccount),session=await mqaAccessToken(credentials,options);
- const producers=await mqaGetJson('/productores/v1/',credentials,session.token,options);
+ return mqaReadForEnvironment(credentials,storedAccount,input,options,'qa');
+}
+export async function mercantilProductionRead(credentials,storedAccount,input={},options={}){
+ try{return await mqaReadForEnvironment(credentials,storedAccount,input,options,'production');}
+ catch(e){
+  // A rejected cached token gets one fresh authentication, only for GET services.
+  if(e instanceof MercantilQaError&&e.code==='MERCANTIL_QA_TOKEN'){
+   mqaProductionTokens.delete(await mqaProductionCacheKey(credentials));
+   return mqaReadForEnvironment(credentials,storedAccount,input,options,'production');
+  }
+  throw e;
+ }
+}
+async function mqaReadForEnvironment(credentials,storedAccount,input,options,environment){
+ const query=mqaReadQuery(input,storedAccount),session=environment==='production'?await mqaProductionToken(credentials,options):await mqaAccessToken(credentials,options);
+ const producers=await mqaGetJson('/productores/v1/',credentials,session.token,options,environment);
  if(!Array.isArray(producers?.datos)||producers.datos.length>1000||producers.datos.some(p=>!mqaAccount(p?.cuenta)))mqaFail(502,'MERCANTIL_QA_RESPONSE','No pudimos interpretar las cuentas habilitadas por Mercantil.');
  const matching=producers.datos.filter(p=>mqaAccount(p.cuenta)===query.account);
  if(matching.length!==1)mqaFail(409,'MERCANTIL_QA_PAS_MISMATCH','El usuario API de test no devolvió una coincidencia única con el código PAS guardado. Confirmá con Mercantil qué cuenta vincularon antes de consultar cartera.');
- const result={environment:'qa',authenticated:true,authenticatedAt:session.authenticatedAt,pasAttributionVerified:true,producerName:mqaText(matching[0].nombre),service:query.service,productionReady:false,automaticQuotes:false,imported:false};
+ const result={environment,authenticated:true,authenticatedAt:session.authenticatedAt,pasAttributionVerified:true,producerName:mqaText(matching[0].nombre),service:query.service,productionReady:false,automaticQuotes:false,imported:false,...(environment==='production'?{readOnly:true,issuanceEnabled:false}:{})};
  if(query.service==='productor')return result;
  const params=new URLSearchParams({size:'20',page:String(query.page),[query.service==='operaciones'?'cuentas':'cuenta']:query.account,desde:query.from,hasta:query.to});
  if(query.service==='comisiones')params.set('rama',String(query.branch));
- const data=await mqaGetJson('/cartera/v1/'+query.service+'?'+params,credentials,session.token,options);
+ const data=await mqaGetJson('/cartera/v1/'+query.service+'?'+params,credentials,session.token,options,environment);
  const emptyPage=Array.isArray(data?.datos)&&data.datos.length===0&&data.total_elementos===0&&data.total_paginas===0&&data.pagina_actual===0;
  if(!Array.isArray(data?.datos)||data.datos.length>20||!Number.isSafeInteger(data.total_elementos)||data.total_elementos<0||!Number.isSafeInteger(data.total_paginas)||data.total_paginas<0||!Number.isSafeInteger(data.pagina_actual)||(data.pagina_actual!==query.page&&!emptyPage)){
   // Only schema types and numeric counters: never provider bodies, clients or credentials.

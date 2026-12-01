@@ -4,7 +4,7 @@ Revisión: 04/11/2026. Selección operativa dentro del catálogo existente de Tu
 
 | Compañía | Evidencia técnica | Canal para avanzar |
 | --- | --- | --- |
-| Mercantil Andina | Guía recibida, endpoint de autenticación de QA y campos documentados. Prueba de autenticación implementada, pendiente de credenciales emitidas para el piloto. | [Portal API y FAQ](https://apiportal.mercantilandina.com.ar/faqs), des-api@lamercantil.com.ar. |
+| Mercantil Andina | TEST permite cartera y el ensayo de Automotores. Producción dispone de configuración cifrada separada y consultas con verificación del productor; emisión de producción deshabilitada. La operación real requiere validar las credenciales emitidas para cada PAS. | [Portal API y FAQ](https://apiportal.mercantilandina.com.ar/faqs), des-api@lamercantil.com.ar. |
 | Experta | Documentación de Autos, test, cartera y Novedades. Autos y Novedades tienen autenticaciones diferentes. | [Autos API](https://autos-developers.apiexperta.com.ar/docs/APIS-DOCS/Autos-API/), [pedido de credenciales de Novedades](https://autos-developers.apiexperta.com.ar/docs/APIS-DOCS/Novedades-API/pedido-credenciales/index.html), soporte-autos-api@experta.com.ar. |
 | San Cristóbal | Canal B2B identificado. Documentación, alcance y permiso para Turi pendientes. | Soporte B2B facilitado por Mauro: soporteb2b@sancristobal.com.ar. [Referencia oficial de B2B](https://www.sancristobal.com.ar/institucional/automotor-refacturacion-mensual-canal-b2b). |
 | Federación Patronal | Sandbox y autenticación publicados. Habilitación de sistemas externos sujeta a aprobación. | [Documentación de autenticación](https://api-sandbox.fedpat.com.ar/documentacion-autenticacion.html) y ejecutivo del PAS. |

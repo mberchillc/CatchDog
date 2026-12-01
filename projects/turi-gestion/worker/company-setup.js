@@ -14,9 +14,14 @@ export function companySessionGuard(u,stamp=NOW()){
  if(u.delegation)return {sql:"EXISTS (SELECT 1 FROM pilot_sessions s JOIN pilot_users a ON a.id=s.user_id JOIN pilot_users p ON p.id=? AND p.tenant_id=a.tenant_id WHERE s.id=? AND s.user_id=? AND a.tenant_id=? AND a.role='superadmin' AND a.disabled=0 AND p.role='producer' AND p.disabled=0 AND s.mfa=1 AND s.expires_at>? AND s.last_seen>?)",values:[u.id,u.session_id,u.delegation.actorId,u.tenant_id,stamp,stamp-15*60*1000]};
  return {sql:"EXISTS (SELECT 1 FROM pilot_sessions s JOIN pilot_users p ON p.id=s.user_id WHERE s.id=? AND s.user_id=? AND p.tenant_id=? AND p.role='producer' AND p.disabled=0 AND s.mfa=1 AND s.expires_at>? AND s.last_seen>?)",values:[u.session_id,u.id,u.tenant_id,stamp,stamp-15*60*1000]};
 }
+export function mercantilProductionView(payload={}){
+ const p=payload.mercantilProduction||{},c=p.credentials||{},pas=String(p.pasCode||'');
+ const configured=!!(c.username&&c.password&&c.subscriptionKey&&pas),verified=configured&&p.verifiedPasCode===pas&&Number.isFinite(p.verifiedAt)&&p.verifiedAt>0;
+ return {configured,verified,verifiedAt:verified?p.verifiedAt:null,producerName:verified?String(p.producerName||'').slice(0,240):'',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',readOnly:true,issuanceEnabled:false};
+}
 export function companySetupView(row,payload={}){
  const access=companyAccessState(payload),pas=String(payload.pasCode||'');
- return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false};
+ return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload)};
 }
 function companyTaxId(value,fail){
  if(typeof value!=='string'||value.length>20)fail(400,'TAX_ID','Revisá el CUIT del titular.');
