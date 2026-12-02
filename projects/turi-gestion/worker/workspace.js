@@ -4,6 +4,7 @@ import { opaque,seal,unseal,NOW } from './security.js';
 import { emissionApi } from './emission.js';
 import { multiquoteApi,mqIntakeView } from './multiquote.js';
 import {mercantilProductionView,norteSandboxView} from './company-setup.js';
+import {clientImportApi} from './client-import.js';
 
 // All tables/columns below are code-owned allowlists; input is always bound.
 const WORK_TYPES={clients:'work_clients',policies:'work_policies',claims:'work_claims',tasks:'work_tasks',quotes:'work_quotes',offers:'work_offers'};
@@ -12,6 +13,7 @@ const WORK_BRANCHES=['Autos','Motos','Hogar','Comercio','Caución','Accidentes p
 export async function workspaceApi(req,env,u,companies,helpers){
  const {json,fail,stmt,first,all,run,audit,body,rate}=helpers;
  const url=new URL(req.url),path=url.pathname.slice('/api/pilot/work'.length),admin=u.role==='superadmin';
+ if(path==='/clients/import')return clientImportApi(req,env,u,helpers);
  if(path==='/archive'||path.startsWith('/archive/'))return recordArchiveApi(req,env,u,helpers);
  if(path==='/emission'||path.startsWith('/emission/'))return emissionApi(req,env,u,companies,helpers);
  if(path.startsWith('/multiquote/'))return multiquoteApi(req,env,u,path,helpers);
@@ -79,7 +81,7 @@ export async function workspaceApi(req,env,u,companies,helpers){
  if(parts[2])fail(404,'NOT_FOUND','La operación no está disponible.');
  if(type==='clients'){
   const email=text(b.email,320);if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'EMAIL','Revisá el correo del cliente.');const phone=text(b.phone,40);if(phone&&(!/^[+\d\s().-]{6,40}$/.test(phone)||!/^\d{6,15}$/.test(phone.replace(/\D/g,''))))fail(400,'PHONE','Revisá el teléfono e incluí país y área.');
-  const prior=existing?await view('clients',existing):{};return save(type,b,existing,{archived:b.archived===true?1:0},{...(prior.identity?{identity:prior.identity}:{}),name:text(b.name,160,true),email,phone,notes:text(b.notes,3000),marketingConsent:b.marketingConsent===true,source:text(b.source,100)||'Carga manual'},owner);
+  const prior=existing?await view('clients',existing):{};return save(type,b,existing,{archived:b.archived===true?1:0},{...(prior.identity?{identity:prior.identity}:{}),...(prior.imports?{imports:prior.imports}:{}),name:text(b.name,160,true),email,phone,notes:text(b.notes,3000),marketingConsent:b.marketingConsent===true,source:text(b.source,100)||'Carga manual'},owner);
  }
  if(type==='policies'){
   await get('clients',b.clientId,owner,existing?.client_id===b.clientId);const starts=day(b.startsOn),expires=day(b.expiresOn);if(expires<starts)fail(400,'DATE','El vencimiento debe ser posterior al inicio.');
