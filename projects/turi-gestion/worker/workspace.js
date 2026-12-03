@@ -5,6 +5,7 @@ import { emissionApi } from './emission.js';
 import { multiquoteApi,mqIntakeView } from './multiquote.js';
 import {mercantilProductionView,norteSandboxView} from './company-setup.js';
 import {clientImportApi} from './client-import.js';
+import {policyReviewApi} from './policy-review.js';
 
 // All tables/columns below are code-owned allowlists; input is always bound.
 const WORK_TYPES={clients:'work_clients',policies:'work_policies',claims:'work_claims',tasks:'work_tasks',quotes:'work_quotes',offers:'work_offers'};
@@ -13,6 +14,7 @@ const WORK_BRANCHES=['Autos','Motos','Hogar','Comercio','Caución','Accidentes p
 export async function workspaceApi(req,env,u,companies,helpers){
  const {json,fail,stmt,first,all,run,audit,body,rate}=helpers;
  const url=new URL(req.url),path=url.pathname.slice('/api/pilot/work'.length),admin=u.role==='superadmin';
+ if(path==='/policy-reviews'||path.startsWith('/policy-reviews/'))return policyReviewApi(req,env,u,helpers);
  if(path==='/clients/import')return clientImportApi(req,env,u,helpers);
  if(path==='/archive'||path.startsWith('/archive/'))return recordArchiveApi(req,env,u,helpers);
  if(path==='/emission'||path.startsWith('/emission/'))return emissionApi(req,env,u,companies,helpers);
