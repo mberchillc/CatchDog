@@ -7,10 +7,10 @@ async function company(w,id='mercantil'){
 }
 const buttons=w=>[...w.document.querySelectorAll('[data-work="company-setup"]')].map(b=>[b.dataset.company,b.textContent,b.disabled]);
 
-test('Superadmin en vista PAS muestra exactamente la misma pantalla Compañías y las once configuraciones',async()=>{
+test('Superadmin en vista PAS muestra exactamente la misma pantalla Compañías y las doce configuraciones',async()=>{
  const f=await fixture(),pas=await ui(f),admin=await ui(f,{as:ADMIN,producerId:PAS});
  try{
-  assert.equal(admin.w.document.querySelectorAll('[data-work="company-setup"]').length,11);assert.deepEqual(buttons(admin.w),buttons(pas.w));
+  assert.equal(admin.w.document.querySelectorAll('[data-work="company-setup"]').length,12);assert.deepEqual(buttons(admin.w),buttons(pas.w));
   assert.equal(admin.w.document.querySelector('#pilot').innerHTML,pas.w.document.querySelector('#pilot').innerHTML);
   assert.ok(admin.w.document.querySelector('#supervision-strip').textContent.includes('Acceso completo'));assert.equal(admin.w.document.querySelector('#supervision-producer').value,PAS);assert.equal(admin.w.document.querySelectorAll('#supervision-producer option').length,2);
   assert.equal(admin.w.document.querySelector('[data-page="producers"]'),null);assert.ok(admin.w.document.querySelector('.w-profile').textContent.includes('PAS ficticio de Mauro'));

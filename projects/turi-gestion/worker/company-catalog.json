@@ -441,10 +441,29 @@
     "name": "ATM Seguros",
     "portal": "https://extranet.atmseguros.com.ar/",
     "api": {
-      "status": "to_verify",
-      "label": "Canal API por relevar",
-      "source": "https://extranet.atmseguros.com.ar/",
-      "requires": "Documentación oficial, autorización y credenciales de integración."
+      "status": "access_required",
+      "label": "Desarrollo documentado · verificar vendedor",
+      "source": "https://docs.atmseguros.com.ar/proyecto/middleware_soap",
+      "requires": "Usuario y contraseña API de Desarrollo, código PAS y código de vendedor de diez dígitos."
+    },
+    "setup": {
+      "priority": 12,
+      "apiFields": [
+        "username",
+        "password"
+      ],
+      "validation": "atm_development",
+      "documentation": "https://docs.atmseguros.com.ar/proyecto/middleware_soap",
+      "contactEmail": "soporte@atmseguros.com.ar",
+      "summary": "Verificación del usuario y vendedor, y consulta de planes de Autos/Motos en Desarrollo. Cotización, emisión y producción se integran por separado.",
+      "steps": [
+        "Solicitá las credenciales de Desarrollo habilitadas para tu código PAS y el vendedor API de diez dígitos.",
+        "Cargá el usuario y la contraseña de Desarrollo en esta ficha, separados del acceso al portal.",
+        "Guardá y verificá el vendedor y los planes habilitados. Desarrollo funciona de lunes a viernes de 8 a 18, según ATM.",
+        "Para avanzar con cotización se necesitan las tablas de vehículos y parámetros que ATM publica por FTP; producción requiere su propia validación."
+      ],
+      "reviewedOn": "2026-12-04",
+      "selectionBasis": "Documentación oficial autenticada y verificación real de usuario, vendedor y planes en Desarrollo."
     }
   },
   {

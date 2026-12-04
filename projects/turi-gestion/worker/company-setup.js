@@ -21,13 +21,19 @@ export function mercantilProductionView(payload={}){
 }
 export function companySetupView(row,payload={}){
  const access=companyAccessState(payload),pas=String(payload.pasCode||'');
- return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload)};
+ return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload),atmDevelopment:atmDevelopmentView(payload)};
 }
 export function norteSandboxView(payload={}){
  const c=companyAccessState(payload).api,p=payload.norteSandbox||{},configured=!!(payload.pasCode&&c.clientId&&c.clientSecret&&c.apiKey);
  const matches=configured&&p.pasCode===payload.pasCode&&p.credentialHash===digest(JSON.stringify([c.clientId,c.clientSecret,c.apiKey]));
  const authenticated=!!(matches&&Number.isFinite(p.authenticatedAt)&&p.authenticatedAt>0),verified=!!(authenticated&&Number.isFinite(p.verifiedAt)&&p.verifiedAt>0);
  return {configured,authenticated,verified,verifiedAt:verified?p.verifiedAt:null,producerName:verified?String(p.producerName||'').slice(0,240):'',environment:'sandbox',readOnly:true,issuanceEnabled:false};
+}
+export function atmDevelopmentView(payload={}){
+ const c=companyAccessState(payload).api,p=payload.atmDevelopment||{},vendor=typeof p.vendorCode==='string'?p.vendorCode:'';
+ const vendorConfigured=/^\d{10}$/.test(vendor),configured=!!(payload.pasCode&&c.username&&c.password&&vendorConfigured);
+ const verified=!!(configured&&p.pasCode===payload.pasCode&&p.credentialHash===digest(JSON.stringify([c.username,c.password,vendor]))&&Number.isFinite(p.verifiedAt)&&p.verifiedAt>0);
+ return {configured,vendorConfigured,vendorHint:vendorConfigured?'••••••'+vendor.slice(-4):'',verified,verifiedAt:verified?p.verifiedAt:null,producerName:verified?String(p.producerName||'').slice(0,240):'',inspectionAllowed:verified&&p.inspectionAllowed===true,planCount:verified&&Number.isInteger(p.planCount)?p.planCount:0,environment:'development',readOnly:true,issuanceEnabled:false,automaticQuotes:false};
 }
 function companyTaxId(value,fail){
  if(typeof value!=='string'||value.length>20)fail(400,'TAX_ID','Revisá el CUIT del titular.');
@@ -68,13 +74,18 @@ export async function companySetupApi(req,env,u,companyId,companies,{json,fail,f
   if(!!api.clientId!==!!api.clientSecret)fail(400,'API_CLIENT_PAIR','Para cambiar las credenciales de aplicación completá Client ID y Client Secret juntos.');
   for(const k of COMPANY_API_FIELDS)if(api[k])access.api[k]=api[k];
  }
+ const priorVendor=previous.atmDevelopment?.vendorCode||'';
+ const atmVendor=companyId==='atm'?(companyField(b.atmVendorCode,10,'Vendedor API de ATM',fail)||priorVendor):'';
+ if(companyId==='atm'&&atmVendor&&!/^\d{10}$/.test(atmVendor))fail(400,'ATM_VENDOR','El vendedor API debe tener diez dígitos, incluidos los ceros iniciales.');
  await rate(env,'company-setup:'+u.id,30);
  const active=await current(req,env);if(active.role!=='producer'||active.tenant_id!==u.tenant_id||active.id!==u.id)fail(403,'PRODUCER_ONLY','Los permisos de tu cuenta cambiaron.');
  const credentialsPresent=!!(access.portal.username||Object.values(access.api).some(Boolean));
  const keepQa=row?.status==='qa_auth_verified'&&before===JSON.stringify(access.api)&&beforePas===pas;
  const keepNorte=companyId==='norte'&&norteSandboxView(previous).authenticated&&before===JSON.stringify(access.api)&&beforePas===pas;
- const status=keepQa?'qa_auth_verified':keepNorte?(norteSandboxView(previous).verified?'sandbox_verified':'sandbox_authenticated'):credentialsPresent?'credentials_saved':'registered',method=keepQa?'mercantil_qa':keepNorte?'norte_sandbox':credentialsPresent?'configuration':'pas_only';
+ const keepAtm=companyId==='atm'&&atmDevelopmentView(previous).verified&&before===JSON.stringify(access.api)&&beforePas===pas&&atmVendor===priorVendor;
+ const status=keepAtm?'development_verified':keepQa?'qa_auth_verified':keepNorte?(norteSandboxView(previous).verified?'sandbox_verified':'sandbox_authenticated'):credentialsPresent?'credentials_saved':'registered',method=keepAtm?'atm_development':keepQa?'mercantil_qa':keepNorte?'norte_sandbox':credentialsPresent?'configuration':'pas_only';
  const version=(row?.version||0)+1,id=row?.id||opaque(16),stamp=NOW(),packed=companyAccessPack(previous,access,pas);
+ if(companyId==='atm')packed.atmDevelopment=keepAtm?previous.atmDevelopment:{vendorCode:atmVendor};
  if(!keepQa)delete packed.mercantilQaVerifiedAt;
  if(!keepNorte)delete packed.norteSandbox;
  const encrypted=await seal(env,packed,scope+version),guard=companySessionGuard(active);
@@ -86,5 +97,5 @@ export async function companySetupApi(req,env,u,companyId,companies,{json,fail,f
   if(r.meta.changes!==1)fail(409,'LIMIT_OR_VERSION','La compañía ya se registró o alcanzaste el límite de 15. Actualizá la lista.');
  }
  await audit(env,u,row?'connection.setup_updated':'connection.setup_created',id);
- return json({companyId,record:companySetupView({id,version,status},packed),message:keepQa?'Configuración guardada. La autenticación QA conserva su validación; cartera y cotización siguen pendientes.':'Configuración guardada. El acceso API sigue pendiente de validación.'},row?200:201);
+ return json({companyId,record:companySetupView({id,version,status},packed),message:keepAtm?'Configuración guardada. El vendedor de ATM conserva su verificación de Desarrollo.':keepQa?'Configuración guardada. La autenticación QA conserva su validación; cartera y cotización siguen pendientes.':'Configuración guardada. El acceso API sigue pendiente de validación.'},row?200:201);
 }
