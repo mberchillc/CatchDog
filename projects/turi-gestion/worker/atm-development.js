@@ -16,7 +16,7 @@ async function atmJson(path,options,fetchImpl){
  let r;try{r=await fetchImpl(ATM_DEV_ORIGIN+path,{...options,redirect:'manual',signal:AbortSignal.timeout(20000)});}catch{atmReject('UNAVAILABLE','ATM Desarrollo no respondió. Su horario informado es de lunes a viernes de 8 a 18; podés volver a intentar.',502);}
  if(r.status===401||r.status===403)atmReject('ACCESS','ATM rechazó el acceso de Desarrollo. Revisá credenciales y habilitación.');
  if(r.status===429)atmReject('RATE','ATM pidió esperar antes de volver a consultar.',429);
- if(!r.ok)atmReject('PROVIDER','ATM no pudo completar esta consulta de Desarrollo.',502);
+ if(!r.ok)atmReject('PROVIDER',`ATM devolvió HTTP ${r.status} al ${path.startsWith('/api/v1/ws_vendedores')?'verificar el vendedor':'consultar los planes'} en Desarrollo.`,502);
  const reader=r.body?.getReader();if(!reader)atmReject('RESPONSE','ATM no devolvió una respuesta válida.',502);
  const chunks=[];let length=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>512*1024){await reader.cancel();atmReject('RESPONSE','La respuesta de ATM supera el tamaño permitido.',502);}chunks.push(value);}const bytes=new Uint8Array(length);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length;}return JSON.parse(new TextDecoder().decode(bytes));}

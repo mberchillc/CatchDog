@@ -35,6 +35,7 @@ test('rechaza otro vendedor, usuario ajeno y planes inválidos sin mostrar infor
 });
 test('fallas, redirecciones y respuestas excesivas no filtran credenciales ni llaman producción',async()=>{
  const c=credentials();for(const status of [302,401,403,500])await assert.rejects(atmDevelopmentRead(c,vendor,{},provider(c,{status})),e=>!e.message.includes('PRIVATE_BODY'));
+ await assert.rejects(atmDevelopmentRead(c,vendor,{},provider(c,{status:500})),e=>e.code==='ATM_DEVELOPMENT_PROVIDER'&&e.message.includes('HTTP 500')&&e.message.includes('verificar el vendedor'));
  await assert.rejects(atmDevelopmentRead(c,vendor,{}, {fetchImpl:async()=>{throw Error(c.password)}}),e=>e.code==='ATM_DEVELOPMENT_UNAVAILABLE'&&!e.message.includes(c.password));
  await assert.rejects(atmDevelopmentRead(c,vendor,{}, {fetchImpl:async()=>new Response('x'.repeat(512*1024+1))}),e=>e.code==='ATM_DEVELOPMENT_RESPONSE');
 });
