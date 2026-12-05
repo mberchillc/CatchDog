@@ -5,6 +5,7 @@ import {documentType,documentUsageSQL,documentUsageArgs} from './documents.js';
 import IS_SCHEMA from '../public/intake-schema.json' with {type:'json'};
 import {emissionSnapshotHash,emissionProviderDraft,emissionMercantilRiskHash} from './emission-state.js';
 import {mercantilEmissionApi} from './mercantil-emission.js';
+import {norteEmissionApi} from './norte-emission.js';
 const IS_ID=/^[A-Za-z0-9_-]{10,80}$/,IS_MAX_FILE=10*1024*1024;
 const isAAD=r=>'emission:'+r.tenant_id+':'+r.owner_id+':'+r.id;
 const isFileAAD=r=>'document:'+r.tenant_id+':'+r.owner_id+':'+r.id;
@@ -112,6 +113,7 @@ export async function emissionApi(req,env,u,companies,H){
  }
  const r=parts[0]?await get(parts[0]):null;
  if(r&&parts[1]==='mercantil')return mercantilEmissionApi(req,env,u,r,H);
+ if(r&&parts[1]==='norte')return norteEmissionApi(req,env,u,r,H);
  if(r&&parts[1]==='upload'&&req.method==='POST')return uploadPublic(r);
  if(req.method==='GET'&&r){
   if(parts[1]==='file'){
@@ -130,7 +132,7 @@ export async function emissionApi(req,env,u,companies,H){
   const client=b.clientId?await first(env,'SELECT * FROM work_clients WHERE id=? AND tenant_id=? AND owner_id=?',b.clientId,u.tenant_id,owner):null;if(b.clientId&&!client)fail(404,'CLIENT','El cliente no pertenece al titular.');if(client)await requireUnarchived(env,client,'clients',fail);
   if(b.companyId&&!companies.some(c=>c.id===b.companyId))fail(400,'COMPANY','Elegí una compañía del catálogo.');
   if(b.workflowStep!==undefined&&(!Number.isSafeInteger(b.workflowStep)||b.workflowStep<0||b.workflowStep>10))fail(400,'STEP','Elegí un paso válido.');
-  let providerDraft;try{providerDraft=emissionProviderDraft(b.providerDraft||{});}catch{fail(400,'DRAFT','Revisá los campos de Mercantil.');}
+  let providerDraft;try{providerDraft=emissionProviderDraft(b.providerDraft||{});}catch{fail(400,'DRAFT','Revisá los campos de la compañía.');}
   const id=opaque(16),shell={id,tenant_id:u.tenant_id,owner_id:owner},n=dataFor(b.data||{},branch),p={title:text(b.title)||'Solicitud de '+branch,data:n.data,proposal:text(b.proposal,3000),notes:text(b.notes,3000),workflowStep:b.workflowStep||0,providerDraft,...(acceptedOffer?{acceptedOffer}:{})},cipher=await seal(env,p,isAAD(shell)),stamp=NOW();
   const saved=await run(env,"INSERT INTO work_emission_cases(id,tenant_id,owner_id,client_id,company_id,branch,payload,status,version,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'draft',1,?,? WHERE (SELECT count(*) FROM work_emission_cases WHERE tenant_id=? AND owner_id=?)<1000",id,u.tenant_id,owner,client?.id||null,b.companyId||null,branch,cipher,stamp,stamp,u.tenant_id,owner);if(saved.meta.changes!==1)fail(409,'CAPACITY','Alcanzaste el límite de casos del piloto.');
   await run(env,'INSERT INTO work_emission_history(case_id,version,payload,created_at) VALUES(?,1,?,?)',id,cipher,stamp);await audit(env,u,'emission.created',id);return json({record:await full(await get(id))},201);
@@ -139,6 +141,12 @@ export async function emissionApi(req,env,u,companies,H){
  if(p.expressClaim&&NOW()-(p.customerProposal?.express?.activatedAt||0)<60000)fail(409,'EXPRESS_PENDING','El aviso Express se está preparando. Esperá su resultado antes de modificar el trámite.');
  if(p.expressClaim)delete p.expressClaim;
  if(p.mercantilProduction?.operation?.status==='pending')fail(409,'CASE_BUSY','Esperá el resultado de Mercantil antes de modificar el expediente.');
+ if(p.norteOperational?.operation?.status==='pending'){
+  const op=p.norteOperational.operation,old=p.providerDraft||{},candidate=b.providerDraft?emissionProviderDraft(b.providerDraft):old,nav=new Set(['n_action','n_page','n_recover','n_component','n_query','n_photo','n_file','n_geo']);
+  const onlyNavigation=action==='save'&&NOW()-op.startedAt>=3*60000&&(!b.companyId||b.companyId===r.company_id)&&emissionSnapshotHash(r,{data:dataFor(b.data||p.data,r.branch).data})===emissionSnapshotHash(r,p)&&[...new Set([...Object.keys(old),...Object.keys(candidate)])].every(k=>nav.has(k)||(old[k]||'')===(candidate[k]||''));
+  if(!onlyNavigation)fail(409,'CASE_BUSY','Esperá el resultado de El Norte antes de modificar el riesgo. Tras una interrupción podés recuperar su estado.');
+  const uncertain=['quote','confirm','uploadPhoto','deletePhoto','submit'].includes(op.action);p.norteOperational={...p.norteOperational,operation:{...op,status:uncertain?'uncertain':'rejected'},...(uncertain?{uncertain:{...op.intent,action:op.action,at:op.startedAt}}:{})};
+ }
  if(action==='customer-review'||action==='reuse-customer-quote'){
   if(u.role!=='producer'||u.id!==r.owner_id||p.customerProposal?.reviewerId!==u.id)fail(403,'PRODUCER_ONLY','Esta revisión corresponde al Productor asignado.');
   if(p.mercantilProduction?.subscription)fail(409,'SENT','La solicitud ya fue enviada a la aseguradora.');
@@ -158,7 +166,7 @@ export async function emissionApi(req,env,u,companies,H){
  }
  if(action==='share'){
   version(b.expectedVersion);if(p.acceptedOffer&&p.acceptedOffer.companyId!==r.company_id)fail(409,'QUOTE_COMPANY','La compañía del caso difiere de la propuesta aceptada. Revisá la propuesta antes de compartir.');if(r.response_id&&b.verification!==true)fail(409,'RESPONSE_EXISTS','Elegí reenviar para verificación final para conservar la respuesta anterior.');
-  if(p.mercantilProduction?.subscription?.issued)fail(409,'POLICY_ISSUED','La póliza ya fue emitida. Prepará un caso nuevo para otra solicitud.');
+  if(p.mercantilProduction?.subscription?.issued||p.norteOperational?.request)fail(409,'POLICY_ISSUED','La póliza ya fue emitida. Prepará un caso nuevo para otra solicitud.');
   const token=opaque(),next={...p};delete next.finalApproval;
   if(b.verification===true){
    const prior=r.response_payload?await unseal(env,r.response_payload,'response:'+isAAD(r)):null,history=p.clientResponses||[];
@@ -197,7 +205,8 @@ export async function emissionApi(req,env,u,companies,H){
   if(b.companyId&&!companies.some(c=>c.id===b.companyId))fail(400,'COMPANY','Elegí una compañía del catálogo.');const companyId=b.companyId===undefined?r.company_id:(b.companyId||null);
   const n=dataFor(b.data||p.data||{},r.branch),payload={...p,title:text(b.title)||p.title,data:n.data,proposal:b.proposal===undefined?p.proposal:text(b.proposal,3000),notes:b.notes===undefined?p.notes:text(b.notes,3000)},claim=opaque(24),stamp=NOW(),expected=version(b.expectedVersion);
   if(b.workflowStep!==undefined){if(!Number.isSafeInteger(b.workflowStep)||b.workflowStep<0||b.workflowStep>10)fail(400,'STEP','Elegí un paso válido.');payload.workflowStep=b.workflowStep;}
-  if(b.providerDraft!==undefined){try{payload.providerDraft=emissionProviderDraft(b.providerDraft);}catch{fail(400,'DRAFT','Revisá los campos de Mercantil.');}}
+  if(b.providerDraft!==undefined){try{payload.providerDraft=emissionProviderDraft(b.providerDraft);}catch{fail(400,'DRAFT','Revisá los campos de la compañía.');}}
+  if(p.norteOperational?.request&&emissionSnapshotHash({...r,company_id:companyId},payload)!==emissionSnapshotHash(r,p))fail(409,'REQUEST_EXISTS','La solicitud de El Norte ya fue enviada. Conservá el expediente y prepará otro caso para un cambio de riesgo.');
   if(emissionSnapshotHash({...r,company_id:companyId},payload)!==emissionSnapshotHash(r,p))delete payload.finalApproval;
   const cipher=await seal(env,payload,isAAD(r));
   if(action==='incorporate'){
