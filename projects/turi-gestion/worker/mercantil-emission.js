@@ -6,7 +6,7 @@ import {emissionSnapshotHash,emissionMercantilRiskHash} from './emission-state.j
 
 const meAAD=r=>'emission:'+r.tenant_id+':'+r.owner_id+':'+r.id;
 const meMutations=new Set(['quote','client','inspection','subscribe']);
-const meActions=new Set(['vehicles','schemes','quote','activities','existingClient','client','clientStatus','inspection','review','subscribe','requests','policy','policyDocument','newQuote']);
+const meActions=new Set(['vehicles','localities','schemes','quote','activities','existingClient','client','clientStatus','inspection','review','subscribe','requests','policy','policyDocument','newQuote']);
 const meDigits=v=>String(v||'').replace(/[\s.-]/g,'');
 export function mercantilEmissionView(state={}){
  const {intent,review,...safe}=state;
@@ -37,7 +37,7 @@ export async function mercantilEmissionApi(req,env,u,r,H){
  if(s.subscription?.issued&&['quote','client','inspection','subscribe','newQuote'].includes(b.action))fail(409,'POLICY_ISSUED','Este expediente ya tiene una póliza emitida. Conservá sus datos y prepará un caso nuevo.');
  const dataHash=emissionSnapshotHash(r,p),riskHash=emissionMercantilRiskHash(r,p),account=access.mercantilProduction.pasCode;
  if(s.account&&s.account!==account)fail(409,'ACCOUNT_CHANGED','El código de productor cambió. Revisá la conexión y el expediente.');
- if(s.dataHash&&s.dataHash!==riskHash&&!['vehicles','schemes','activities','newQuote','requests','policy','policyDocument'].includes(b.action))fail(409,'DATA_CHANGED','Los datos del riesgo fueron editados después de cotizar. Guardalos y elegí Nueva cotización para conservar el intento anterior.');
+ if(s.dataHash&&s.dataHash!==riskHash&&!['vehicles','localities','schemes','activities','newQuote','requests','policy','policyDocument'].includes(b.action))fail(409,'DATA_CHANGED','Los datos del riesgo fueron editados después de cotizar. Guardalos y elegí Nueva cotización para conservar el intento anterior.');
  const d=p.data||{};
  const fileIds=(await all(env,"SELECT id FROM work_emission_files WHERE case_id=? AND state='ready' ORDER BY id",r.id)).map(f=>f.id);
  if(['quote','client','existingClient','review','subscribe'].includes(b.action)&&(d.holder_kind==='company'||d.holder_documentType!=='DNI'||d.holder_tax!=='CF'||d.owner_same!=='yes'||d.vehicle_usage!=='particular'||d.payment_method!=='coupon'))fail(409,'SUPPORTED_SCOPE','Este circuito admite tomador persona física y titular del vehículo, DNI, consumidor final, uso particular y cuponera por convenio. Otros casos requieren su circuito específico.');

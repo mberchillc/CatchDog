@@ -1,4 +1,5 @@
 import {opaque,seal,unseal,NOW,digest} from './security.js';
+import {norteFlowView,norteProductionView,mercantilBranchesView} from './integration-expansion.js';
 
 export const COMPANY_API_FIELDS=['username','password','subscriptionKey','clientId','clientSecret','apiKey'];
 export function companyAccessState(payload={}){
@@ -21,7 +22,7 @@ export function mercantilProductionView(payload={}){
 }
 export function companySetupView(row,payload={}){
  const access=companyAccessState(payload),pas=String(payload.pasCode||'');
- return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload),atmDevelopment:atmDevelopmentView(payload)};
+ return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload),norteFlow:norteFlowView(payload),norteProduction:norteProductionView(payload),mercantilBranches:mercantilBranchesView(payload),atmDevelopment:atmDevelopmentView(payload)};
 }
 export function norteSandboxView(payload={}){
  const c=companyAccessState(payload).api,p=payload.norteSandbox||{},configured=!!(payload.pasCode&&c.clientId&&c.clientSecret&&c.apiKey);

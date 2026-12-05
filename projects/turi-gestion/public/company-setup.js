@@ -49,6 +49,7 @@ window.TuriCompanySetup=(()=>{
   if(companyId==='norte')f.querySelector('#company-access-progress').insertAdjacentHTML('beforebegin',norteControls(r));
   if(company.setup.validation==='mercantil_qa'&&window.TuriMercantilAutoQa){f.querySelector('#company-access-progress').insertAdjacentHTML('beforebegin',window.TuriMercantilAutoQa.html());window.TuriMercantilAutoQa.mount(f,saved,r,active);}
   if(companyId==='mercantil'&&window.TuriMercantilProduction)window.TuriMercantilProduction.mount(f,saved,r,active);
+  if(['mercantil','norte'].includes(companyId)&&window.TuriIntegrationExpansion)window.TuriIntegrationExpansion.mount(f,saved,r,active,companyId);
   const clearQa=()=>{for(const id of ['#mercantil-qa-result','#norte-result','#atm-development-result']){const result=f.querySelector(id);if(result)result.textContent='';}};
   f.addEventListener('input',clearQa);f.addEventListener('change',clearQa);
   f.addEventListener('submit',async event=>{

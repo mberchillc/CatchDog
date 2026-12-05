@@ -84,6 +84,12 @@ async function maqAutoOperation(credentials,account,action,input,state,options,e
   if(!Array.isArray(data?.datos)||data.datos.length>100)maqFail(502,'QA_RESPONSE','No pudimos interpretar el catálogo de vehículos de TEST.');
   result={datos:data.datos.map(x=>({codigo:x.codigo,infoauto:x.infoauto,nombre:maqText(x.nombre),propulsion:x.propulsion})),cantidad:data.cantidad,total:data.total};
   next.vehicles={year,...result};
+ }else if(action==='localities'){
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['postal','query'].includes(k))||Object.keys(input).length!==1)maqFail(400,'QA_LOCALITY','Buscá por código postal o por nombre, uno por vez.');
+  const path=input.postal!==undefined?'/generales/v1/localidades/cp/'+maqInt(input.postal,'código postal',1,9999):'/generales/v1/localidades?'+new URLSearchParams({q:maqString(input.query,'nombre de localidad',/^[\p{L}\p{N} .-]{2,80}$/u)});
+  const rows=await call(path);
+  if(!Array.isArray(rows)||rows.length>500||rows.some(x=>!Number.isSafeInteger(Number(x.id))||Number(x.id)<1||!Number.isSafeInteger(Number(x.codigo_postal))||Number(x.codigo_postal)<1||Number(x.codigo_postal)>9999||!maqText(x.nombre)||!maqText(x.provincia)))maqFail(502,'QA_RESPONSE','Mercantil no devolvió localidades verificables.');
+  result={datos:rows.map(x=>({id:Number(x.id),nombre:maqText(x.nombre),codigo_postal:Number(x.codigo_postal),provincia:maqText(x.provincia)}))};next.localities=result;
  }else if(action==='schemes'){
   const data=await call('/productores/v1/'+account+'/esquemas/auto');maqBoundAccount(data,account);
   if(!Array.isArray(data?.datos)||data.datos.length>1000)maqFail(502,'QA_RESPONSE','No pudimos interpretar los esquemas comerciales de TEST.');
@@ -209,7 +215,7 @@ export async function mercantilAutoQaApi(req,env,u,id,{json,fail,first,run,audit
  if(req.method==='GET')return json({connectionVersion:row.version,...view(state)});
  if(b?.authorized!==true||b?.environment!=='qa'||!row.authorized||row.status!=='qa_auth_verified')fail(400,'QA_AUTH','Confirmá el ensayo TEST con un acceso QA ya validado.');
  if(b.expectedVersion!==row.version)fail(409,'VERSION','La configuración cambió. Volvé a abrir la ficha.');
- if(!['vehicles','schemes','quote','activities','inspection','reconcileInspection','client','existingClient','clientStatus','subscribe','requests','newCase'].includes(b.action))fail(400,'QA_ACTION','Elegí una operación de Automotores TEST.');
+ if(!['vehicles','localities','schemes','quote','activities','inspection','reconcileInspection','client','existingClient','clientStatus','subscribe','requests','newCase'].includes(b.action))fail(400,'QA_ACTION','Elegí una operación de Automotores TEST.');
  if(state.account&&state.account!==mqaAccount(payload.pasCode))fail(409,'QA_ACCOUNT','El productor cambió desde el ensayo anterior. Requiere una nueva revisión.');
  const unresolved=state.unresolved||(state.operation?.status==='pending'||state.operation?.status==='uncertain'?state.operation:null);
  if(unresolved&&['quote','inspection','client','existingClient','subscribe'].includes(b.action))fail(409,'QA_UNCERTAIN','Hay una operación sin resultado confirmado. Revisá el estado en Mercantil antes de repetirla.');
