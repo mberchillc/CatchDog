@@ -24,3 +24,5 @@ main{height:calc(100dvh - 70px);display:flex;flex-direction:column}
 @media(min-width:761px) and (max-height:850px){main{padding-top:16px;padding-bottom:10px}.heading h1{font-size:30px}.heading p{font-size:13px}.stats{margin:12px 0 10px}.stat{padding:6px 10px}.toolbar{margin-bottom:4px}.search-options{margin:4px 0 6px}.search-options button{min-height:32px}.results-bar{margin:2px 0 7px}#review-scope{margin:0 0 8px}footer.page-footer{padding-top:10px}}
 @media(max-width:760px){.grid{min-height:360px}.grid-shell{min-height:420px}}
 .review-launch label.primary{background:#79b5db;padding:13px 18px;border-radius:9px;color:#242522}
+
+.portfolio-context{font-size:13px;line-height:1.6;color:#365b6b;padding:12px 0;margin:0 0 10px}

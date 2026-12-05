@@ -1,3 +1,5 @@
+import {consolidatedPortfolio,portfolioClientSource} from './portfolio.js';
+import {companySessionGuard} from './company-setup.js';
 import '../public/amounts.js';
 import {recordArchiveApi,archiveActiveSQL,archiveMarker,requireUnarchived} from './record-archive.js';
 import { opaque,seal,unseal,NOW } from './security.js';
@@ -31,15 +33,15 @@ export async function workspaceApi(req,env,u,companies,helpers){
  async function get(type,id,owner,allowArchivedRelation=false){const row=guard(await first(env,'SELECT * FROM '+WORK_TYPES[type]+' WHERE id=? AND tenant_id=?',text(id,100,true),u.tenant_id));if(!allowArchivedRelation)await requireUnarchived(env,row,type,fail);if(owner&&row.owner_id!==owner)fail(400,'RELATION','Los registros deben pertenecer al mismo productor.');return row}
  async function ownerFor(b,existing){if(existing){if(b.ownerId&&b.ownerId!==existing.owner_id)fail(400,'OWNER','No se puede cambiar la atribución del registro.');return existing.owner_id}const id=admin?(b.ownerId||u.id):u.id;if(!admin&&b.ownerId&&b.ownerId!==u.id)fail(403,'OWNER','Sólo podés operar tu propia cartera.');const target=await first(env,'SELECT id FROM pilot_users WHERE id=? AND tenant_id=? AND disabled=0',text(id,100,true),u.tenant_id);if(!target)fail(400,'OWNER','Elegí una cuenta activa de tu organización.');return target.id}
  async function view(type,row){const {payload,...publicFields}=row;return {...publicFields,...await unseal(env,payload,`work:${u.tenant_id}:${row.owner_id}:${type}:${row.id}`)}}
- async function save(type,b,existing,fields,payload,owner){
-  const table=WORK_TYPES[type],id=existing?.id||opaque(16),stamp=NOW();
+ async function save(type,b,existing,fields,payload,owner,creation=null){
+  const table=WORK_TYPES[type],id=existing?.id||creation?.id||opaque(16),stamp=NOW();
   const encrypted=await seal(env,payload,`work:${u.tenant_id}:${owner}:${type}:${id}`);
   // A proposal cannot change after its request has been closed, including racing requests.
   const quoteGate=type==='offers'?' AND EXISTS (SELECT 1 FROM work_quotes WHERE id=? AND tenant_id=? AND owner_id=? AND status NOT IN (?,?))':'';
   const quoteArgs=type==='offers'?[fields.quote_id,u.tenant_id,owner,'approved','rejected']:[];
   const closedGate=(type==='quotes'?" AND status NOT IN ('approved','rejected')":'')+' AND '+archiveActiveSQL(type,table);
   if(existing){const expected=version(b.expectedVersion),keys=Object.keys(fields);const r=await run(env,'UPDATE '+table+' SET '+[...keys.map(k=>k+'=?'),'payload=?','version=version+1','updated_at=?'].join(',')+' WHERE id=? AND tenant_id=? AND owner_id=? AND version=?'+quoteGate+closedGate,...Object.values(fields),encrypted,stamp,id,u.tenant_id,owner,expected,...quoteArgs);if(r.meta.changes!==1)fail(409,'VERSION','Este registro cambió. Actualizalo antes de guardar.');}
-  else{const keys=['id','tenant_id','owner_id','payload','version','created_at','updated_at',...Object.keys(fields)],values=[id,u.tenant_id,owner,encrypted,1,stamp,stamp,...Object.values(fields)];const r=await run(env,'INSERT INTO '+table+' ('+keys.join(',')+') SELECT '+keys.map(()=>'?').join(',')+' WHERE (SELECT count(*) FROM '+table+' WHERE tenant_id=?)<500'+quoteGate,...values,u.tenant_id,...quoteArgs);if(r.meta.changes!==1)fail(409,'CAPACITY','La solicitud se cerró o alcanzaste el límite del piloto. Actualizá para continuar.');}
+  else{const keys=['id','tenant_id','owner_id','payload','version','created_at','updated_at',...Object.keys(fields)],values=[id,u.tenant_id,owner,encrypted,1,stamp,stamp,...Object.values(fields)];const r=await run(env,'INSERT INTO '+table+' ('+keys.join(',')+') SELECT '+keys.map(()=>'?').join(',')+' WHERE (SELECT count(*) FROM '+table+' WHERE tenant_id=?)<500'+quoteGate+(creation?' AND '+creation.guard.sql:'')+' ON CONFLICT(id) DO NOTHING',...values,u.tenant_id,...quoteArgs,...(creation?.guard.values||[]));if(r.meta.changes!==1){if(creation)fail(409,'PORTFOLIO_CHANGED','El origen o la ficha cambió mientras guardabas. Actualizá Clientes antes de continuar.');fail(409,'CAPACITY','La solicitud se cerró o alcanzaste el límite del piloto. Actualizá para continuar.');}}
   await audit(env,u,`work.${type}.${existing?'updated':'created'}`,id);return json({record:await view(type,await get(type,id))},existing?200:201);
  }
  if(path==='/overview'&&req.method==='GET'){
@@ -51,7 +53,7 @@ export async function workspaceApi(req,env,u,companies,helpers){
   const intakes=await all(env,'SELECT * FROM work_quote_intakes WHERE tenant_id=?'+filter+' ORDER BY updated_at DESC LIMIT 500',...args);data.quoteIntakes=await Promise.all(intakes.map(row=>mqIntakeView(env,row)));
   const owners=admin?await all(env,'SELECT id,name,username,role,(access_code_hash IS NOT NULL) AS code_configured,disabled FROM pilot_users WHERE tenant_id=? ORDER BY name',u.tenant_id):[{id:u.id,name:u.name,username:u.username,role:u.role,code_configured:1,disabled:0}];
   const archived=await all(env,"SELECT record_type,record_id,owner_id,archived_at,version FROM work_record_archives WHERE tenant_id=?"+filter+" AND state='archived'",...args);for(const [type,records] of Object.entries(data))for(const r of records){const mark=archived.find(a=>a.record_type===type&&a.record_id===r.id);if(mark)r.archive={version:mark.version,archivedAt:mark.archived_at};}
-  return json({...data,owners,today:today(),automaticQuotes:false,source:'private_database'});
+  const reportDay=today(),portfolio=await consolidatedPortfolio(env,u,companies,{...data,today:reportDay,requestedOwner:requested},helpers);const activeReader=await helpers.current(req,env);if(activeReader.id!==u.id||activeReader.tenant_id!==u.tenant_id||activeReader.role!==u.role)fail(403,'PORTFOLIO_ACCESS','La sesión o el perfil cambió. Ingresá nuevamente.');return json({...data,portfolio,owners,today:reportDay,automaticQuotes:false,source:'private_database'});
  }
  if(path==='/integrations'&&req.method==='GET'){
   const rows=await all(env,'SELECT c.id,c.producer_id,c.company_id,c.encrypted_payload,c.method AS access_method,c.status AS access_status,c.version AS code_version,c.updated_at AS code_updated_at,r.connection_version,r.permission,r.channel,r.technical,r.payload,r.version,r.updated_at FROM pilot_connections c LEFT JOIN work_integration_reviews r ON r.connection_id=c.id WHERE c.tenant_id=?'+(admin?'':' AND c.producer_id=?')+' ORDER BY c.created_at',u.tenant_id,...(admin?[]:[u.id]));
@@ -84,7 +86,13 @@ export async function workspaceApi(req,env,u,companies,helpers){
  if(parts[2])fail(404,'NOT_FOUND','La operación no está disponible.');
  if(type==='clients'){
   const email=text(b.email,320);if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'EMAIL','Revisá el correo del cliente.');const phone=text(b.phone,40);if(phone&&(!/^[+\d\s().-]{6,40}$/.test(phone)||!/^\d{6,15}$/.test(phone.replace(/\D/g,''))))fail(400,'PHONE','Revisá el teléfono e incluí país y área.');
-  const prior=existing?await view('clients',existing):{};return save(type,b,existing,{archived:b.archived===true?1:0},{...(prior.identity?{identity:prior.identity}:{}),...(prior.imports?{imports:prior.imports}:{}),name:text(b.name,160,true),email,phone,notes:text(b.notes,3000),marketingConsent:b.marketingConsent===true,source:text(b.source,100)||'Carga manual'},owner);
+  let creation=null,sourceClient=null;
+  if(!existing&&b.reviewClientId){const source=await portfolioClientSource(env,u,companies,text(b.reviewClientId,100,true),text(b.sourceVersion,64,true),helpers);sourceClient=source.client;if(sourceClient.owner_id!==owner)fail(403,'OWNER','El cliente pertenece a otra cartera.');creation={id:sourceClient.id,guard:source.guard};}
+  const prior=existing?await view('clients',existing):sourceClient||{},relationshipStatus=b.relationshipStatus===undefined?(prior.relationshipStatus||''):choice(b.relationshipStatus,['','active','inactive','prospect']),inactiveOn=b.inactiveOn===undefined?(prior.inactiveOn||''):day(b.inactiveOn,false)||'';
+  if(relationshipStatus==='inactive'&&(!inactiveOn||inactiveOn>today()))fail(400,'CLIENT_INACTIVE','Completá la fecha de baja, hasta hoy.');
+  const identity={...(prior.identity||{})};for(const [key,max]of [['dni',40],['cuit',40],['address',500],['birthDate',10]])if(b[key]!==undefined)identity[key]=key==='birthDate'?(day(b[key],false)||''):text(b[key],max);
+  const origins=sourceClient?sourceClient.portfolioOrigins:prior.reviewOrigins;
+  return save(type,b,existing,{archived:b.archived===true?1:0},{...(Object.keys(identity).length?{identity}:{}),...(prior.imports?{imports:prior.imports}:{}),...(origins?{reviewOrigins:origins}:{}),name:text(b.name,160,true),email,phone,notes:text(b.notes,3000),marketingConsent:b.marketingConsent===true,source:text(b.source,100)||prior.source||'Carga manual',relationshipStatus,inactiveOn:relationshipStatus==='inactive'?inactiveOn:''},owner,creation);
  }
  if(type==='policies'){
   await get('clients',b.clientId,owner,existing?.client_id===b.clientId);const starts=day(b.startsOn),expires=day(b.expiresOn);if(expires<starts)fail(400,'DATE','El vencimiento debe ser posterior al inicio.');

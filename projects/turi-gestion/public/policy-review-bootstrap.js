@@ -29,17 +29,19 @@ async function start(){
  if(!batches.length){$('#review-launch-status').textContent='Todavía no hay muestras preparadas en esta cartera.';$('#review-import-label').hidden=false;return;}
  const chosen=requested?batches.find(b=>b.id===requested):batches[0];if(!chosen)throw Error('No encontramos esa muestra en esta cartera.');
  boot=await request('/work/policy-reviews/'+chosen.id);
- const picker=$('#review-batches');picker.innerHTML=batches.map(b=>`<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('');picker.value=chosen.id;
+ try{const overview=await request('/work/overview'),pf=overview.portfolio;const total=(pf?.policies||overview.policies).filter(p=>!p.archive).length;$('#review-portfolio-context').textContent=pf?.status==='partial'?'La consulta de cartera está incompleta. Revisá el aviso en Pólizas.':`Cartera consolidada: ${total} pólizas distintas. En este lote: ${boot.policyCount} pólizas de ${boot.documentCount} PDF.`;}catch{$('#review-portfolio-context').textContent='Volvé a Pólizas para consultar el total de la cartera consolidada.';}
+
+ const picker=$('#review-batches');picker.innerHTML=batches.map(b=>`<option value="${esc(b.id)}">${esc(b.title.replace(/\bmuestra\b/gi,'lote'))}</option>`).join('');picker.value=chosen.id;
  picker.addEventListener('change',()=>{if(sync.state().dirty&&!confirm('Hay cambios sin guardar. Descargá una copia antes de cambiar de muestra. ¿Cambiar de todos modos?')){picker.value=chosen.id;return;}const url=new URL(location.href);url.searchParams.set('batch',picker.value);location.assign(url.href);});
  sync=createPolicyReviewSync({request,ownerId:profile.user.id,batchId:boot.id,version:boot.version,onStatus:status});
  window.TuriPolicyReviewBoot={bundle:boot.bundle,textPages:boot.textPages,savedReview:boot.state};
  window.TuriPolicyReviewBridge={scheduleSave:state=>sync.schedule(state),save:async state=>{try{await sync.flush(state);message('Revisión guardada en Turi Gestión.');}catch{}},exportCopy};
  $('#review-reload').addEventListener('click',()=>{if(!sync.state().dirty||confirm('Hay cambios sin guardar. Descargá una copia antes de actualizar. ¿Actualizar de todos modos?'))location.reload();});
  window.addEventListener('beforeunload',e=>{if(sync.state().dirty){e.preventDefault();e.returnValue='';}});
- await import('./policy-review-app.js');
+ await import('./policy-review-app.js?v=portfolio-20261205');
  area.querySelector('.profile-name b').textContent=profile.user.name;area.querySelector('.profile-name small').textContent=profile.supervision?'Vista de Superadmin':'Revisión compartida';area.querySelector('.avatar').textContent=profile.user.name.split(' ').map(s=>s[0]).slice(0,2).join('');
  $('#save-state').textContent=boot.state.savedAt?`Guardado por ${boot.actorName}`:'Muestra compartida en Turi';
  if(profile.supervision){$('#review-scope').textContent='Superadmin · Viendo como '+profile.user.name;$('#review-scope').hidden=false;}
- area.hidden=false;launch.hidden=true;
+ area.hidden=false;launch.hidden=true;if(q.get('policy'))document.dispatchEvent(new CustomEvent('turi-review-open',{detail:{policyId:q.get('policy')}}));
 }
 start().catch(e=>{launch.hidden=false;area.hidden=true;$('#review-launch-status').textContent=e.status===401?'Ingresá a Turi Gestión y volvé a abrir esta sección.':e.message;$('#review-launch-back').textContent=e.status===401?'Ingresar a Turi':'Volver a Turi';$('#review-launch-back').href=pas?'/admin/vista-pas/'+encodeURIComponent(pas)+'/#view=policies':'/privado/#view=policies';});
