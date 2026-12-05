@@ -29,6 +29,16 @@ function neQuote(response,pas,environment){const q=neUnwrap(response),head=q.Cot
  const result={number:neInt(head.Numero||head.CotizacionNumero),producer:Number(pas),createdAt:neText(head.FechaHora,40),vehicles:vehicles.map(v=>({number:neInt(v.Numero),plate:neText(v.Dominio,12),year:neInt(v.Anio,1900,2100),brand:neText(v.MarcaId,40),model:neText(v.ModeloId,40),version:neText(v.SubModeloId,40),alternatives:(v.Alternativas||[]).map(a=>({number:neInt(a.Numero),plan:neText(a.PlanCobertura?.Descripcion||a.PlanCobertura?.Letra),planId:String(a.PlanCobertura?.Id??''),deductible:neText(String(a.Franquicia?.Valor??'')),premium:neDecimal(a.Prima??'0.00'),cash:neDecimal(a.PremioContado??a.Premio??head.PremioContado),financed:neDecimal(a.PremioFinanciado??a.Premio??a.PremioContado??head.PremioFinanciado),installment:neDecimal(a.CuotaImporte??head.Cuotas?.Importe??a.PremioContado??a.Premio),extras:(a.Adicionales||[]).slice(0,30).map(x=>neText(x.Descripcion||x.Nombre)),accessories:(a.Accesorios||[]).slice(0,30).map(x=>neText(x.Descripcion||x.Nombre))}))}))};
  neRequire(result.vehicles.every(v=>v.number&&v.alternatives.length>0&&v.alternatives.length<=200&&v.alternatives.every(a=>a.number)),'La cotización no contiene alternativas válidas.');return result;
 }
+export function norteComparisonQuote(response,pas,environment){
+ const raw=neUnwrap(response),head=raw.Cotizacion||raw,vehicles=head.Vehiculos||raw.Vehiculos;
+ if(vehicles?.length===1&&Array.isArray(vehicles[0].Alternativas)&&vehicles[0].Alternativas.length===0){
+  neRequire(neInt(head.Numero||head.CotizacionNumero)&&neInt(head.IntNumero)===Number(pas),'La respuesta sin ofertas no identifica la cotización de este Productor.');
+  const v=vehicles[0];return {number:neInt(head.Numero||head.CotizacionNumero),producer:Number(pas),createdAt:neText(head.FechaHora,40),vehicles:[{year:neInt(v.Anio,1900,2100),brand:neText(v.MarcaId,40),model:neText(v.ModeloId,40),version:neText(v.SubModeloId,40),alternatives:[]}]};
+ }
+ const q=neQuote(response,pas,environment);
+ q.vehicles.forEach((v,i)=>v.alternatives.forEach((a,j)=>{a.installmentVerified=vehicles[i].Alternativas[j].CuotaImporte!=null||head.Cuotas?.Importe!=null;}));
+ return q;
+}
 function nePhotos(response){const r=neUnwrap(response),vehicles=r.Vehiculos;neRequire(Array.isArray(vehicles)&&vehicles.length<=10,'El Norte no devolvió los requisitos de inspección.');return vehicles.map(v=>({number:neInt(v.Numero),groups:(v.Grupos||[]).slice(0,30).map(g=>({label:neText(g.Descripcion),required:g.Obligatorias===true,photos:(g.Fotos||[]).slice(0,40).map(f=>({id:neText(f.FotoTipoId,100),label:neText(f.Nombre),min:neInt(f.Minimo,0,20),max:neInt(f.Maximo,0,20),loaded:neInt(f.Cargadas,0,20)}))}))}));}
 function nePhotosComplete(photos){return Array.isArray(photos)&&photos.length>0&&photos.every(v=>v.number&&v.groups.every(g=>!g.required||g.photos.every(f=>f.id&&f.min!==null&&f.loaded!==null&&f.loaded>=f.min)));}
 function neHolder(p,holderLocalities){const d=p.data||{},v=p.providerDraft||{},doc=String(d.holder_document||'').replace(/\D/g,''),cuil=String(v.n_cuil||'').replace(/\D/g,''),civil={single:'SOL',married:'CAS',divorced:'DIV',widowed:'VIU'}[d.holder_civil];

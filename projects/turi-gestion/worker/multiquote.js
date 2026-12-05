@@ -1,3 +1,4 @@
+import {multiquoteLiveApi,multiquoteComparisonView,multiquoteComparisonBusy} from './multiquote-live.js';
 import {requireUnarchived,archiveActiveSQL} from './record-archive.js';
 import {seal,unseal,opaque,NOW,codeHash} from './security.js';
 import MQ_SOURCE_LIBRARY from '../public/quote-sources.json' with {type:'json'};
@@ -6,8 +7,8 @@ const MQ_FIELDS=['brand','model','version','year','locality','province','postalC
 const MQ_COVERAGES=['liability','third_party_full','comprehensive'];
 const MQ_NORMAL=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/chevrloet/g,'chevrolet').replace(/\bchronos\b/g,'cronos').replace(/\s+/g,' ').trim();
 export const MQ_CANDIDATES=[
- {id:'mercantil',name:'Mercantil Andina',status:'access_required',environment:'QA documentado',source:'https://apiportal.mercantilandina.com.ar/faqs',required:'Usuario API, suscripción, permisos y especificación de Automotores.'},
- {id:'federacion',name:'Federación Patronal',status:'access_required',environment:'Sandbox documentado',source:'https://api-sandbox.fedpat.com.ar/servicios.html',required:'Client ID, Client Secret, usuario habilitado y especificación de Cotización.'}
+ {id:'mercantil',name:'Mercantil Andina',status:'access_required',environment:'Producción · por Productor',source:'https://apiportal.mercantilandina.com.ar/faqs',required:'Usuario API, suscripción, permisos y especificación de Automotores.'},
+ {id:'norte',name:'El Norte',status:'access_required',environment:'Producción · por Productor',source:'https://documenter.getpostman.com/view/51452636/2sBXwmRYTr',required:'Conexión de producción verificada y vehículo del catálogo.'}
 ];
 export function mqValidateRisk(input){
  const r={};for(const k of MQ_FIELDS){const v=input?.[k];r[k]=typeof v==='string'?v.trim().slice(0,100):'';}
@@ -151,13 +152,16 @@ export function mqOrientation(risk={},details={},commercial={}){
  message:missing.length?'Pedido inicial registrado. Podés continuar con la orientación y completar los datos después.':'Pedido registrado. Las referencias orientan la búsqueda; las consultas a compañías requieren una conexión habilitada.',
  liveAvailable:false,insurerQuotes:[],canApprove:false};
 }
-export function mqSavedOrientation(record){const o=mqOrientation(record.risk,record.details,record.commercial);if(Object.hasOwn(record,'estimate'))o.estimate=record.estimate;return o;}
+export function mqSavedOrientation(record){const o=mqOrientation(record.risk,record.details,record.commercial);if(Object.hasOwn(record,'estimate'))o.estimate=record.estimate;const results=record.comparison?.results||{};o.insurerQuotes=Object.values(results).filter(x=>x.status==='quoted'&&x.sourceType==='insurer_api');o.liveAvailable=o.insurerQuotes.length>0;o.providerRequests=o.providerRequests.map(p=>({...p,...(results[p.id]?{status:results[p.id].status,sent:!!results[p.id].reference||!!results[p.id].attemptId}:{} )}));return o;}
 export async function mqIntakeView(env,row){
  const {payload,request_hash,request_key,...meta}=row;
- return {...meta,...await unseal(env,payload,'mq:'+row.tenant_id+':'+row.owner_id+':'+row.id)};
+ const saved=await unseal(env,payload,'mq:'+row.tenant_id+':'+row.owner_id+':'+row.id);
+ return {...meta,...saved,...(saved.comparison?{comparison:multiquoteComparisonView(saved.comparison)}:{})};
 }
 
-export async function multiquoteApi(req,env,u,path,{json,fail,body,rate,first,run,audit}){
+export async function multiquoteApi(req,env,u,path,H){
+ const {json,fail,body,rate,first,run,audit}=H;
+ if(path.startsWith('/multiquote/live/'))return multiquoteLiveApi(req,env,u,path,H);
  if(path==='/multiquote/catalog'&&req.method==='GET')return json({catalog:MQ_SOURCE_LIBRARY,candidates:MQ_CANDIDATES});
  const match=path.match(/^\/multiquote\/requests\/([A-Za-z0-9_-]{10,80})$/);
  async function find(id){const row=await first(env,'SELECT * FROM work_quote_intakes WHERE id=? AND tenant_id=?'+(u.role==='superadmin'?'':' AND owner_id=?'),id,u.tenant_id,...(u.role==='superadmin'?[]:[u.id]));if(!row)fail(404,'NOT_FOUND','No encontramos ese pedido.');await requireUnarchived(env,row,'quoteIntakes',fail);return row;}
@@ -171,7 +175,7 @@ export async function multiquoteApi(req,env,u,path,{json,fail,body,rate,first,ru
  }
  if(path==='/multiquote/request'){
   const previous=b.id?await find(String(b.id)):null,owner=previous?.owner_id||u.id;
-  if(previous){const prior=await mqIntakeView(env,previous);if(prior.customerProposal)fail(409,'CUSTOMER_PROPOSAL','Esta propuesta de cliente ya tiene un trámite de revisión. Continuá allí para conservar la cotización y su atribución.');if(prior.liveQuote?.status==='pending'&&NOW()-previous.created_at<3*60000)fail(409,'QUOTE_PENDING','Esperá el resultado de la cotización antes de editar este pedido.');}
+  if(previous){const prior=await mqIntakeView(env,previous);if(multiquoteComparisonBusy(prior.comparison))fail(409,'QUOTE_PENDING','Hay una consulta pendiente o sin respuesta confirmada. Recuperá el resultado antes de editar el riesgo.');if(prior.customerProposal)fail(409,'CUSTOMER_PROPOSAL','Esta propuesta de cliente ya tiene un trámite de revisión. Continuá allí para conservar la cotización y su atribución.');if(prior.liveQuote?.status==='pending'&&NOW()-previous.created_at<3*60000)fail(409,'QUOTE_PENDING','Esperá el resultado de la cotización antes de editar este pedido.');}
   if(b.ownerId&&b.ownerId!==owner)fail(403,'OWNER','El pedido debe conservar su productor titular.');
   if(b.description!=null&&(typeof b.description!=='string'||b.description.length>2000))fail(400,'FIELD','La descripción puede tener hasta 2000 caracteres.');
   const risk=mqValidateRisk(b.risk),details=mqValidateDetails(b.details),commercial=mqCommercial(b.commercial);
@@ -187,6 +191,7 @@ export async function multiquoteApi(req,env,u,path,{json,fail,body,rate,first,ru
   const fingerprint=codeHash(env,'mq-request:'+u.tenant_id+':'+owner,JSON.stringify(payload));
   if(!previous){const found=await first(env,'SELECT * FROM work_quote_intakes WHERE tenant_id=? AND owner_id=? AND request_key=?',u.tenant_id,owner,key);if(found){await requireUnarchived(env,found,'quoteIntakes',fail);if(found.request_hash!==fingerprint)fail(409,'REQUEST_CHANGED','El pedido anterior ya se guardó. Recuperalo para actualizar los datos.');const record=await mqIntakeView(env,found);return json({record,orientation:mqSavedOrientation(record)});}}
   payload.estimate=orientation.estimate;
+  if(previous){const prior=await mqIntakeView(env,previous);const history=[...(prior.comparisonHistory||[]),...(prior.comparison?[{...multiquoteComparisonView(prior.comparison),risk:prior.risk,details:prior.details,archivedAt:stamp}]:[])];if(history.length)payload.comparisonHistory=history.slice(-8);}
   const encrypted=await seal(env,payload,'mq:'+u.tenant_id+':'+owner+':'+id),status=orientation.missing.length?'needs_data':'awaiting_connection';
   if(previous){
    if(!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion<1)fail(409,'VERSION','Actualizá el pedido antes de guardar.');

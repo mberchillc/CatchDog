@@ -62,7 +62,7 @@ test('interfaz real: solicitar con datos vacíos, retomar y enriquecer sin dupli
  const host=w.document.querySelector('#w-body');host.innerHTML=w.TuriMultiQuote.render();
  assert.equal(w.document.querySelectorAll('#mq-request [required]').length,0);assert.equal(w.document.querySelector('#mq-request').noValidate,true);
  const submit=async()=>{w.document.querySelector('#mq-request').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));for(let i=0;i<100&&w.document.querySelector('#mq-request button[type=submit]')?.disabled;i++)await new Promise(r=>setTimeout(r,5));};
- await submit();assert.match(host.textContent,/Pedido inicial registrado/);assert.match(host.textContent,/pedido aún no enviado/);assert.equal(host.querySelector('[data-work=approve]'),null);
+ await submit();assert.match(host.textContent,/Pedido inicial registrado/);assert.match(host.textContent,/Información pendiente/);assert.equal(host.querySelector('[data-work=approve]'),null);
  let rows=(await local.call('/work/overview')).data.quoteIntakes;assert.equal(rows.length,1);const id=rows[0].id;
  const set=(name,value)=>{const el=w.document.querySelector('[name='+name+']');el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));};
  set('brand','Chevrolet');set('model','Celta');set('year','2012');set('version','1.4 LT');set('locality','Villa Ballester');set('coverage','third_party_full');set('hail','yes');set('glass','yes');set('currentAmount','100000');set('targetAmount','90000');
