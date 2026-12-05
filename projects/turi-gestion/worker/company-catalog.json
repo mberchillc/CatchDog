@@ -480,7 +480,7 @@
   {
     "id": "norte",
     "name": "El Norte Seguros",
-    "portal": "https://pi.elnorte.com.ar/intermediarios/",
+    "portal": "https://pi.elnorte.com.ar/",
     "api": {
       "status": "access_required",
       "label": "Sandbox documentado · acceso por productor",
