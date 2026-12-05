@@ -70,7 +70,7 @@ test('interfaz real: solicitar con datos vacíos, retomar y enriquecer sin dupli
  await submit();rows=(await local.call('/work/overview')).data.quoteIntakes;assert.equal(rows.length,1);assert.equal(rows[0].version,2);assert.equal(rows[0].commercial.currentCents,10000000);
  w.TuriMultiQuote.reset();await w.TuriMultiQuote.resume(id);host.innerHTML=w.TuriMultiQuote.render();assert.equal(w.document.querySelector('[name=targetAmount]').value,'90000');assert.equal(w.document.querySelector('[name=hail]').value,'yes');
  assert.equal(w.document.querySelector('[name=postalCode]').value,'');assert.match(host.textContent,/75.000/);
- set('description','<img src=x onerror=bad()>');await submit();assert.equal(host.querySelector('img[src=x]'),null);
+ set('currentInsurer','<img src=x onerror=bad()>');await submit();assert.equal(host.querySelector('img[src=x]'),null);
  dom.window.close();
 });
 
