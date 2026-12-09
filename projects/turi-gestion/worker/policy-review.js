@@ -6,6 +6,9 @@ const PR_SCHEMA=[
  `CREATE TABLE IF NOT EXISTS work_policy_reviews (id TEXT PRIMARY KEY NOT NULL,tenant_id TEXT NOT NULL,owner_id TEXT NOT NULL REFERENCES pilot_users(id),source_id TEXT NOT NULL,source_hash TEXT NOT NULL,object_key TEXT NOT NULL,payload TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(tenant_id,owner_id,source_id))`,
  `CREATE TABLE IF NOT EXISTS work_policy_review_history (batch_id TEXT NOT NULL REFERENCES work_policy_reviews(id),version INTEGER NOT NULL,payload TEXT NOT NULL,actor_id TEXT NOT NULL REFERENCES pilot_users(id),created_at INTEGER NOT NULL,PRIMARY KEY(batch_id,version))`
 ];
+const prUploadCompanies={mercantil:'Mercantil Andina',zurich:'Zurich Argentina',segunda:'La Segunda',federacion:'Federación Patronal',sancor:'Sancor Seguros',atm:'ATM',rus:'Río Uruguay Seguros',woranz:'Woranz',norte:'El Norte',sancristobal:'San Cristóbal'};
+const prIndexed=new WeakMap();
+PR_SCHEMA.push("CREATE TABLE IF NOT EXISTS work_policy_review_document_index (tenant_id TEXT NOT NULL,owner_id TEXT NOT NULL,batch_id TEXT NOT NULL REFERENCES work_policy_reviews(id),sha256 TEXT NOT NULL,PRIMARY KEY(tenant_id,owner_id,sha256))");
 const prReady=new WeakSet();
 async function prSchema(env,run){if(!prReady.has(env.DB)){for(const sql of PR_SCHEMA)await run(env,sql);prReady.add(env.DB);}}
 const prEmpty=()=>({version:1,edits:{},statuses:{},notes:{},resolved:{},columns:null,widths:{},presentation:{status:'pending',note:''},savedAt:0});
@@ -32,6 +35,11 @@ function prSource(b,u,fail){
   for(const risk of p.risks)if(!prObject(risk)||!prObject(risk.description)||!Array.isArray(risk.coverages)||risk.coverages.length>500||risk.coverages.some(c=>!prObject(c)||!prObject(c.name)))fail(400,'REVIEW_RISK','Revisá los riesgos y coberturas.');
  }
  for(const [id,pages] of Object.entries(textPages))if(!documentIds.has(id)||!Array.isArray(pages)||pages.length>1000||pages.some(p=>!prObject(p)||!Number.isInteger(p.page)||p.page<1||p.page>bundle.documents.find(d=>d.id===id).pages||typeof p.text!=='string'||p.text.length>200000))fail(400,'REVIEW_TEXT','Revisá el texto de origen de los documentos.');
+ if(bundle.ingestion){
+  const i=bundle.ingestion,company=prUploadCompanies[i.companyId];
+  if(i.kind!=='pdf_text_v1'||!company||i.requiresReview!==true||i.maxPages!==5||bundle.method!=='browser_pdf_text_v1'||bundle.policies.some(p=>p.company.value!==company)||Object.values(textPages).some(pages=>pages.length>5||pages.some(p=>p.page>5)))fail(400,'REVIEW_PDF_SOURCE','Revisá la compañía y el límite de cinco páginas de la carga.');
+  if(bundle.documents.some(d=>!textPages[d.id]?.some(p=>p.text.replace(/\s/g,'').length>=15)))fail(400,'REVIEW_PDF_TEXT','Los PDF sin texto utilizable requieren revisión manual.');
+ }
  return {sourceId,title,bundle,textPages};
 }
 // Rebuild changes from the immutable source. Client input cannot replace evidence,
@@ -57,7 +65,7 @@ export function policyReviewState(input,bundle,fail){
  if(!prObject(input))fail(400,'REVIEW_STATE','Revisá el borrador.');prSafeTree(input,fail);const out=prEmpty(),ids=new Set(bundle.policies.map(p=>p.id));
  for(const key of ['edits','statuses','notes','resolved','widths'])if(input[key]!==undefined&&!prObject(input[key]))fail(400,'REVIEW_STATE','Revisá el borrador.');
  for(const [id,candidate] of Object.entries(input.edits||{})){if(!ids.has(id)||!prObject(candidate))fail(400,'REVIEW_POLICY','La corrección pertenece a otra muestra.');const p=bundle.policies.find(p=>p.id===id),edited=prPolicyEdit(p,candidate,fail);if(JSON.stringify(p)!==JSON.stringify(edited))out.edits[id]=edited;}
- for(const [id,status] of Object.entries(input.statuses||{})){if(!ids.has(id)||status!=='reviewed')fail(400,'REVIEW_STATE','Revisá el estado de la póliza.');if(policyReviewBlockers(out.edits[id]||bundle.policies.find(p=>p.id===id)))fail(400,'REVIEW_INCOMPLETE','Confirmá los datos pendientes antes de marcar la póliza como revisada.');out.statuses[id]=status;}
+ for(const [id,status] of Object.entries(input.statuses||{})){if(!ids.has(id)||status!=='reviewed')fail(400,'REVIEW_STATE','Revisá el estado de la póliza.');if(policyReviewBlockers(out.edits[id]||bundle.policies.find(p=>p.id===id)))fail(400,'REVIEW_INCOMPLETE','Confirmá los datos pendientes antes de marcar la póliza como revisada.');if(bundle.ingestion?.requiresReview===true&&!(out.edits[id]||bundle.policies.find(p=>p.id===id)).parties.some(p=>p.role==='tomador'&&prValue(p.name)))fail(400,'REVIEW_INCOMPLETE','Identificá al tomador antes de confirmar la revisión.');out.statuses[id]=status;}
  for(const [id,note] of Object.entries(input.notes||{})){if(!ids.has(id))fail(400,'REVIEW_POLICY','La nota pertenece a otra muestra.');out.notes[id]=prText(note,3000,fail);}
  for(const [key,resolved] of Object.entries(input.resolved||{})){const [id,index]=key.split(':');if(!ids.has(id)||!/^\d+$/.test(index)||!bundle.policies.find(p=>p.id===id).warnings[Number(index)]||typeof resolved!=='boolean')fail(400,'REVIEW_WARNING','Revisá la observación.');out.resolved[key]=resolved;}
  const cols=['client','company','number','starts','ends','issued','premium','total','payment','installments','risks','scope','review','note'];
@@ -78,7 +86,18 @@ export async function policyReviewApi(req,env,u,helpers){
  const packed=async row=>unseal(env,row.payload,scope(row.id)+':state:'+row.version);
  const view=async row=>{const p=await packed(row);return {id:row.id,version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,...p};};
  const original=async row=>{const obj=await env.BUCKET.get(row.object_key);if(!obj)fail(503,'REVIEW_SOURCE_UNAVAILABLE','No pudimos recuperar la muestra. Tus cambios siguen guardados.');return JSON.parse(new TextDecoder().decode(await unsealFile(env,new Uint8Array(await obj.arrayBuffer()),scope(row.id)+':source')));};
+ const documentIndex=async()=>{
+  let owners=prIndexed.get(env.DB);if(!owners){owners=new Set();prIndexed.set(env.DB,owners);}const key=u.tenant_id+':'+u.id;if(owners.has(key))return;
+  const rows=await all(env,'SELECT * FROM work_policy_reviews WHERE tenant_id=? AND owner_id=? ORDER BY created_at LIMIT 50',u.tenant_id,u.id),guard=companySessionGuard(u);
+  for(const row of rows){
+   const indexed=await first(env,'SELECT batch_id FROM work_policy_review_document_index WHERE tenant_id=? AND owner_id=? AND batch_id=? LIMIT 1',u.tenant_id,u.id,row.id);if(indexed)continue;
+   const source=await original(row),hashes=source.bundle.documents.map(d=>d.sha256);
+   await run(env,'INSERT OR IGNORE INTO work_policy_review_document_index(tenant_id,owner_id,batch_id,sha256) SELECT ?,?,?,value FROM json_each(?) WHERE '+guard.sql,u.tenant_id,u.id,row.id,JSON.stringify(hashes),...guard.values);
+  }
+  owners.add(key);
+ };
  if(req.method==='GET'){
+  if(path==='/documents'){await rate(env,'policy-review-documents:'+u.id,30,15*60*1000);await documentIndex();return json({documents:await all(env,'SELECT sha256,batch_id AS batchId FROM work_policy_review_document_index WHERE tenant_id=? AND owner_id=?',u.tenant_id,u.id)});}
   if(!path){const rows=await all(env,'SELECT * FROM work_policy_reviews WHERE tenant_id=? AND owner_id=? ORDER BY updated_at DESC LIMIT 50',u.tenant_id,u.id);return json({batches:await Promise.all(rows.map(async row=>{const {state,...meta}=await view(row);return {...meta,reviewed:Object.keys(state.statuses).length,presentation:state.presentation.status};}))});}
   const row=await get(path.slice(1)),data=await original(row);return json({...await view(row),...data});
  }
@@ -91,13 +110,18 @@ export async function policyReviewApi(req,env,u,helpers){
   const source=prSource(b,u,fail),hash=digest(JSON.stringify(source)),id='REV-'+digest(JSON.stringify([u.tenant_id,u.id,source.sourceId])).slice(0,32);
   const prior=await first(env,'SELECT * FROM work_policy_reviews WHERE id=? AND tenant_id=? AND owner_id=?',id,u.tenant_id,u.id);
   if(prior){if(prior.source_hash!==hash)fail(409,'REVIEW_SOURCE_CHANGED','Ese origen ya existe con otro contenido. Conservamos la revisión anterior.');return json({batch:await view(prior),alreadyImported:true});}
+  const isPdf=source.bundle.ingestion?.kind==='pdf_text_v1';if(isPdf)await documentIndex();
   const objectKey=`policy-reviews/${digest(u.tenant_id+'/'+u.id).slice(0,24)}/${id}/${opaque(12)}`;
   const encrypted=await sealFile(env,new TextEncoder().encode(JSON.stringify({bundle:source.bundle,textPages:source.textPages})),scope(id)+':source');
   await env.BUCKET.put(objectKey,encrypted,{httpMetadata:{contentType:'application/octet-stream'}});
-  const info={title:source.title,policyCount:source.bundle.policies.length,documentCount:source.bundle.documents.length,state:prEmpty(),actorId,actorName};
+  const info={ingestionCompanyId:source.bundle.ingestion?.companyId||null,title:source.title,policyCount:source.bundle.policies.length,documentCount:source.bundle.documents.length,state:prEmpty(),actorId,actorName};
   const payload=await seal(env,info,scope(id)+':state:1');
-  const result=await run(env,'INSERT INTO work_policy_reviews(id,tenant_id,owner_id,source_id,source_hash,object_key,payload,version,created_at,updated_at) SELECT ?,?,?,?,?,?,?,1,?,? WHERE '+guard.sql+' AND (SELECT count(*) FROM work_policy_reviews WHERE tenant_id=? AND owner_id=?)<50 ON CONFLICT(tenant_id,owner_id,source_id) DO NOTHING',id,u.tenant_id,u.id,source.sourceId,hash,objectKey,payload,stamp,stamp,...guard.values,u.tenant_id,u.id);
-  if(result.meta.changes!==1){try{await env.BUCKET.delete(objectKey);}catch{}const raced=await first(env,'SELECT * FROM work_policy_reviews WHERE id=? AND tenant_id=? AND owner_id=?',id,u.tenant_id,u.id);if(raced&&raced.source_hash===hash)return json({batch:await view(raced),alreadyImported:true});fail(409,'REVIEW_CHANGED','La muestra o tu acceso cambió. Actualizá antes de continuar.');}
+  const hashes=JSON.stringify(source.bundle.documents.map(d=>d.sha256)),duplicateSQL=isPdf?' AND NOT EXISTS(SELECT 1 FROM work_policy_review_document_index WHERE tenant_id=? AND owner_id=? AND sha256 IN (SELECT value FROM json_each(?)))':'';
+  const operations=await env.DB.batch([
+   stmt(env,'INSERT INTO work_policy_reviews(id,tenant_id,owner_id,source_id,source_hash,object_key,payload,version,created_at,updated_at) SELECT ?,?,?,?,?,?,?,1,?,? WHERE '+guard.sql+' AND (SELECT count(*) FROM work_policy_reviews WHERE tenant_id=? AND owner_id=?)<50'+duplicateSQL+' ON CONFLICT(tenant_id,owner_id,source_id) DO NOTHING',id,u.tenant_id,u.id,source.sourceId,hash,objectKey,payload,stamp,stamp,...guard.values,u.tenant_id,u.id,...(isPdf?[u.tenant_id,u.id,hashes]:[])),
+   stmt(env,'INSERT OR IGNORE INTO work_policy_review_document_index(tenant_id,owner_id,batch_id,sha256) SELECT ?,?,?,value FROM json_each(?) WHERE EXISTS(SELECT 1 FROM work_policy_reviews WHERE id=? AND object_key=?)',u.tenant_id,u.id,id,hashes,id,objectKey)
+  ]);const result=operations[0];
+  if(result.meta.changes!==1){try{await env.BUCKET.delete(objectKey);}catch{}const raced=await first(env,'SELECT * FROM work_policy_reviews WHERE id=? AND tenant_id=? AND owner_id=?',id,u.tenant_id,u.id);if(raced&&raced.source_hash===hash)return json({batch:await view(raced),alreadyImported:true});fail(409,isPdf?'REVIEW_DUPLICATE':'REVIEW_CHANGED',isPdf?'No guardamos este lote: un PDF ya fue incorporado, se alcanzó el límite de lotes o cambió tu acceso. Actualizá la lista de documentos y reintentá.':'La muestra o tu acceso cambió. Actualizá antes de continuar.');}
   await audit(env,u,'work.policy_review.imported',id);return json({batch:await view(await get(id))},201);
  }
  const row=await get(path.slice(1));if(b.ownerId!==u.id)fail(403,'REVIEW_OWNER','La revisión pertenece a otro productor.');

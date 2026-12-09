@@ -10,7 +10,7 @@ La migración 0011 es aditiva e idempotente. La API privada asegura la creación
 
 Para cargar una muestra: entrar como el productor correspondiente, elegir «Cargar muestra preparada» y seleccionar el JSON cuyo `ownerId` coincida con ese perfil. Reintentar el mismo origen no duplica; un origen con distinto contenido exige una nueva referencia. Los datos extraídos deben revisarse antes de cualquier futura incorporación operativa.
 
-Las búsquedas y las revisiones usan información ya extraída y no consumen API de IA. R2 y D1 conservan sus límites y precios de infraestructura. Un motor automático de extracción para archivos nuevos es una etapa separada.
+Las búsquedas y las revisiones usan información ya extraída y no consumen API de IA. R2 y D1 conservan sus límites y precios de infraestructura. La carga de archivos nuevos se describe a continuación; no utiliza OCR ni una API de IA.
 
 ## Cartera y clientes consolidados
 
@@ -20,4 +20,21 @@ Inicio, Pólizas y Clientes utilizan esta consulta. El total incluye todas las p
 
 Los clientes de documentos aparecen como fichas editables. Guardarlas es una acción explícita: crea una ficha CRM cifrada con identidad, contacto, notas y relación, vinculada a las referencias del lote. La versión del origen y la sesión se comprueban también en la escritura, y el identificador estable impide repetir el alta. No registra consentimiento comercial por inferencia, no crea pólizas ni reescribe clientes existentes. Los vínculos por identidad o nombre se mantienen dentro de la misma cartera y no fusionan documentos de identidad contradictorios.
 
-La revisión muestra el total consolidado y el tamaño del lote por separado. Los enlaces con `batch` y `policy` abren el documento exacto. Las correcciones guardadas se reflejan al actualizar la cartera; las fichas manuales conservan prioridad. No hay extracción de PDF nuevos en esta etapa.
+La revisión muestra el total consolidado y el tamaño del lote por separado. Los enlaces con `batch` y `policy` abren el documento exacto. Las correcciones guardadas se reflejan al actualizar la cartera; las fichas manuales conservan prioridad. Los PDF nuevos se reciben por compañía y permanecen fuera de la cartera consolidada hasta confirmar su revisión.
+
+
+## Carga de PDF por compañía del 9 de diciembre
+
+Desde Pólizas, «Cargar PDFs por compañía» abre diez cajas: Mercantil Andina, Zurich Argentina, La Segunda, Federación Patronal, Sancor Seguros, ATM, Río Uruguay Seguros, Woranz, El Norte y San Cristóbal. También se accede desde la revisión de pólizas, incluso con cartera vacía. Las ocho compañías de los originales de referencia se completan con El Norte y San Cristóbal.
+
+Cada tanda admite hasta 100 PDF en total, con 10 MB por archivo, distribuidos entre cajas. Se procesan secuencialmente en el navegador con el PDF.js ya incluido en Turi. Se lee exclusivamente texto hasta la página cinco. Un archivo sin texto, protegido, inválido o identificado como otra compañía queda señalado sin crear datos ficticios.
+
+Se detectan candidatos básicos sólo cuando hay etiquetas explícitas y un valor inequívoco: número, endoso, sección, inicio, fin y emisión. Los candidatos no se confirman automáticamente. Personas, importes, plan de pago y riesgos tienen espacios de revisión; no se presume que tomador, asegurado o beneficiario coincidan. La lectura no es una extracción completa de todas las cláusulas y coberturas.
+
+«Guardar lote para revisar» envía sólo el texto, referencias y candidatos al espacio privado del Productor. Los originales no se suben ni se eliminan del equipo. Los lotes se separan por compañía y, si corresponde, por tamaño de texto. El índice privado por SHA-256 evita incorporar el mismo PDF de nuevo incluso dentro de otro lote. Los reintentos del mismo origen son idempotentes.
+
+El nuevo índice work_policy_review_document_index se crea de forma aditiva. Recupera las referencias de fuentes anteriores sin cambiar sus revisiones. La reserva del lote y su índice son atómicos, con controles de sesión, propietario y duplicados. No se guardan archivos, nombres, datos o claves en recursos públicos ni almacenamiento local del navegador.
+
+Los lotes nuevos quedan pendientes: no aumentan la cartera, clientes o vencimientos hasta que el Productor complete los campos obligatorios e identifique al tomador y confirme la revisión. Las muestras anteriores conservan su comportamiento y sus correcciones.
+
+La lectura local no consume una API de IA. Texto y revisiones utilizan el almacenamiento privado y los límites de infraestructura existentes.

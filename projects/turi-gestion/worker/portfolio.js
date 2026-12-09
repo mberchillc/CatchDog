@@ -45,7 +45,7 @@ function pfSlimPolicy(p){
  return {...Object.fromEntries(keys.map(k=>[k,field(p[k])])),parties:(p.parties||[]).slice(0,30).map(x=>({role:x.role,...Object.fromEntries(['name','dni','cuit','birthDate','address','email','phone'].map(k=>[k,field(x[k])]))})),risks:(p.risks||[]).slice(0,100).map(r=>({description:field(r.description),coverages:(r.coverages||[]).slice(0,100).map(c=>({name:field(c.name)}))}))};
 }
 export async function consolidatedPortfolio(env,u,companies,data,H){
- const {all,first}=H,today=data.today,clients=(data.clients||[]).map(c=>({...c,portfolioOrigins:[]})),native=data.policies||[],groups=new Map(),failures=[];let loadedDocuments=0,extracted=0;
+ const {all,first}=H,today=data.today,clients=(data.clients||[]).map(c=>({...c,portfolioOrigins:[]})),native=data.policies||[],groups=new Map(),failures=[];let loadedDocuments=0,extracted=0,pendingReviewDocuments=0;
  for(const p of native){const key=pfPolicyKey(p.owner_id,p.company_id,p.number,p.id);let g=groups.get(key);if(!g){g={key,native:[],sources:[]};groups.set(key,g);}g.native.push(p);}
  const admin=u.role==='superadmin',requested=data.requestedOwner||'',filter=admin?(requested?' AND owner_id=?':''):' AND owner_id=?',args=[u.tenant_id,...(admin?(requested?[requested]:[]):[u.id])];
  const exists=await first(env,"SELECT name FROM sqlite_master WHERE type='table' AND name='work_policy_reviews'");
@@ -58,6 +58,7 @@ export async function consolidatedPortfolio(env,u,companies,data,H){
    if(!Array.isArray(bundle?.policies)||bundle.policies.length>100)throw Error('format');
    loadedDocuments+=(bundle.documents||[]).length;
    for(const original of bundle.policies){
+    if(bundle.ingestion?.requiresReview===true&&info.state.statuses[original.id]!=='reviewed'){pendingReviewDocuments++;continue;}
     if(extracted>=5000){if(!failures.some(f=>f.reason==='La consulta superó 5000 pólizas extraídas. El total es parcial.'))failures.push({reason:'La consulta superó 5000 pólizas extraídas. El total es parcial.'});break;}
     const p=pfSlimPolicy(info.state.edits[original.id]||original),co=pfCompany(pfVal(p.company),companies),number=pfText(pfVal(p.number),120),ref={batchId:row.id,policyId:original.id,version:row.version,partyIndex:Math.max(0,p.parties.findIndex(x=>x.role==='tomador')>=0?p.parties.findIndex(x=>x.role==='tomador'):p.parties.findIndex(x=>x.role==='asegurado'))};
     const key=pfPolicyKey(row.owner_id,co.id,[p.company,p.number].some(f=>f.status==='contradictorio')?'':number,row.id+':'+original.id);let g=groups.get(key);if(!g){g={key,native:[],sources:[]};groups.set(key,g);}g.sources.push({p,original:pfSlimPolicy(original),company:co,number,ref,owner:row.owner_id,reviewed:info.state.statuses[original.id]==='reviewed',note:info.state.notes[original.id]||'',at:row.updated_at});extracted++;
@@ -96,7 +97,7 @@ export async function consolidatedPortfolio(env,u,companies,data,H){
   record.reviewPending=record.reviewSources.some(s=>!s.reviewed);record.portfolioDifferences=[...new Set(differences)];record.operationalIds=g.native.map(p=>p.id);policies.push(record);
  }
  const activeClients=clients.map(c=>({...c,...pfClientStatus(c,policies,today),policyCount:policies.filter(p=>p.client_id===c.id&&!p.archive).length,sourceVersion:c.derivedFromReview?digest(JSON.stringify(c.portfolioOrigins.map(r=>[r.batchId,r.policyId,r.partyIndex,r.version]))):null}));
- return {status:failures.length?'partial':'complete',issues:failures,clients:activeClients,policies,documents:loadedDocuments,extractedPolicies:extracted,operationalRecords:native.length,duplicatesJoined:native.length+extracted-policies.length,readOnly:true};
+ return {status:failures.length?'partial':'complete',issues:failures,clients:activeClients,policies,documents:loadedDocuments,pendingReviewDocuments,extractedPolicies:extracted,operationalRecords:native.length,duplicatesJoined:native.length+extracted-policies.length,readOnly:true};
 }
 
 // Explicitly saving a document-derived customer creates only a normal CRM card.

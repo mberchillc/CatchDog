@@ -1,3 +1,4 @@
+import {mountPolicyCompanyUpload} from './policy-company-upload.js';
 import {createPolicyReviewSync} from './policy-review-sync.js';
 const q=new URLSearchParams(location.search),pas=q.get('pas')||'',requested=q.get('batch')||'';
 const $=s=>document.querySelector(s),launch=$('#review-launch'),area=$('#review-app');
@@ -25,8 +26,13 @@ async function start(){
  const back=profile.supervision?'/admin/vista-pas/'+encodeURIComponent(profile.user.id)+'/#view=policies':'/privado/#view=policies';
  $('#review-launch-back').href=back;$('#review-back').href=back;
  $('#review-launch-name').textContent=profile.user.name;
+ const uploadHost=$('#policy-company-upload');
+ const upload=mountPolicyCompanyUpload({host:uploadHost,request,ownerId:profile.user.id,onBeforeOpen:()=>{if(sync?.state().dirty){message('Guardá la revisión actual antes de abrir una carga nueva.');return false;}launch.hidden=true;area.hidden=true;return true;},onClose:()=>{uploadHost.hidden=true;if(boot){area.hidden=false;launch.hidden=true;}else launch.hidden=false;}});
+ $('#review-upload-launch').hidden=false;$('#review-upload-launch').addEventListener('click',()=>upload.open());
+ document.addEventListener('click',e=>{if(e.target.closest('[data-action="company-upload"]'))upload.open();});
+ if(q.get('upload')==='1')upload.open();
  const {batches}=await request('/work/policy-reviews');
- if(!batches.length){$('#review-launch-status').textContent='Todavía no hay muestras preparadas en esta cartera.';$('#review-import-label').hidden=false;return;}
+ if(!batches.length){$('#review-launch-status').textContent='Todavía no hay lotes de revisión. Podés comenzar cargando PDFs por compañía.';$('#review-import-label').hidden=false;return;}
  const chosen=requested?batches.find(b=>b.id===requested):batches[0];if(!chosen)throw Error('No encontramos esa muestra en esta cartera.');
  boot=await request('/work/policy-reviews/'+chosen.id);
  try{const overview=await request('/work/overview'),pf=overview.portfolio;const total=(pf?.policies||overview.policies).filter(p=>!p.archive).length;$('#review-portfolio-context').textContent=pf?.status==='partial'?'La consulta de cartera está incompleta. Revisá el aviso en Pólizas.':`Cartera consolidada: ${total} pólizas distintas. En este lote: ${boot.policyCount} pólizas de ${boot.documentCount} PDF.`;}catch{$('#review-portfolio-context').textContent='Volvé a Pólizas para consultar el total de la cartera consolidada.';}
@@ -38,10 +44,10 @@ async function start(){
  window.TuriPolicyReviewBridge={scheduleSave:state=>sync.schedule(state),save:async state=>{try{await sync.flush(state);message('Revisión guardada en Turi Gestión.');}catch{}},exportCopy};
  $('#review-reload').addEventListener('click',()=>{if(!sync.state().dirty||confirm('Hay cambios sin guardar. Descargá una copia antes de actualizar. ¿Actualizar de todos modos?'))location.reload();});
  window.addEventListener('beforeunload',e=>{if(sync.state().dirty){e.preventDefault();e.returnValue='';}});
- await import('./policy-review-app.js?v=portfolio-20261205');
+ await import('./policy-review-app.js?v=company-upload-20261209');
  area.querySelector('.profile-name b').textContent=profile.user.name;area.querySelector('.profile-name small').textContent=profile.supervision?'Vista de Superadmin':'Revisión compartida';area.querySelector('.avatar').textContent=profile.user.name.split(' ').map(s=>s[0]).slice(0,2).join('');
  $('#save-state').textContent=boot.state.savedAt?`Guardado por ${boot.actorName}`:'Muestra compartida en Turi';
  if(profile.supervision){$('#review-scope').textContent='Superadmin · Viendo como '+profile.user.name;$('#review-scope').hidden=false;}
- area.hidden=false;launch.hidden=true;if(q.get('policy'))document.dispatchEvent(new CustomEvent('turi-review-open',{detail:{policyId:q.get('policy')}}));
+ area.hidden=q.get('upload')==='1';launch.hidden=true;if(q.get('policy'))document.dispatchEvent(new CustomEvent('turi-review-open',{detail:{policyId:q.get('policy')}}));
 }
 start().catch(e=>{launch.hidden=false;area.hidden=true;$('#review-launch-status').textContent=e.status===401?'Ingresá a Turi Gestión y volvé a abrir esta sección.':e.message;$('#review-launch-back').textContent=e.status===401?'Ingresar a Turi':'Volver a Turi';$('#review-launch-back').href=pas?'/admin/vista-pas/'+encodeURIComponent(pas)+'/#view=policies':'/privado/#view=policies';});
