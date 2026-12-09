@@ -27,7 +27,7 @@ async function start(){
  $('#review-launch-back').href=back;$('#review-back').href=back;
  $('#review-launch-name').textContent=profile.user.name;
  const uploadHost=$('#policy-company-upload');
- const upload=mountPolicyCompanyUpload({host:uploadHost,request,ownerId:profile.user.id,onBeforeOpen:()=>{if(sync?.state().dirty){message('Guardá la revisión actual antes de abrir una carga nueva.');return false;}launch.hidden=true;area.hidden=true;return true;},onClose:()=>{uploadHost.hidden=true;if(boot){area.hidden=false;launch.hidden=true;}else launch.hidden=false;}});
+ const upload=mountPolicyCompanyUpload({host:uploadHost,request,ownerId:profile.user.id,ownerName:profile.user.name,onBeforeOpen:()=>{if(sync?.state().dirty){message('Guardá la revisión actual antes de abrir una carga nueva.');return false;}launch.hidden=true;area.hidden=true;return true;},onClose:()=>{uploadHost.hidden=true;if(boot){area.hidden=false;launch.hidden=true;}else launch.hidden=false;}});
  $('#review-upload-launch').hidden=false;$('#review-upload-launch').addEventListener('click',()=>upload.open());
  document.addEventListener('click',e=>{if(e.target.closest('[data-action="company-upload"]'))upload.open();});
  if(q.get('upload')==='1')upload.open();
