@@ -24,3 +24,5 @@ button.ai-provider{position:relative}
 @media(max-width:1120px) and (min-width:761px){.w-sidebar nav button[data-plan-tier]{padding:10px 8px;column-gap:6px}.w-sidebar nav button>.w-plan-badge{padding:3px 4px;font-size:8px}.w-sidebar nav button>.w-plan-badge .w-plan-icon{width:10px;height:10px}}
 @media(max-width:760px){.w-plan-guide{margin:0 0 8px}.w-plan-guide>summary{padding:8px 0}.w-plan-guide-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.w-plan-guide-note{grid-column:1/-1}.w-sidebar nav button[data-plan-tier]{flex-wrap:nowrap}.w-sidebar nav button[data-plan-tier]>span:not(.w-count):not(.w-plan-badge){flex:none;min-width:auto}.w-sidebar nav button>.w-plan-badge{margin-left:3px}.w-page-heading h1>.w-plan-badge{top:-2px;margin-left:8px}.w-plan-guide-row p{font-size:10px}}
 
+
+.w-plan-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
