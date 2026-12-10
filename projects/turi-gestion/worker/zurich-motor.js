@@ -106,7 +106,11 @@ async function zmSave(req,env,u,H,row,payload,action){
 }
 export async function zurichMotorSetupApi(req,env,u,H){
  if(u.role!=='producer')H.fail(403,'PRODUCER_ONLY','Abrí el espacio del Productor titular para configurar Zurich.');
- const {row,payload}=await zmConnection(env,u,H);if(req.method==='GET')return H.json({id:row?.id||null,version:row?.version||0,zurichMotor:zurichMotorView(payload)});
+ const {row,payload}=await zmConnection(env,u,H);if(req.method==='GET'){
+  const view=zurichMotorView(payload);let storage={parametersStored:false};
+  if(view.configured)try{const parameters=await zurichMotorLoadParameters(env,u,payload.zurichMotor);storage={parametersStored:true,localityCount:parameters.localities.length,planIds:parameters.plans.map(p=>p.id)};}catch{storage={parametersStored:false,parametersError:'Los parámetros están referenciados, pero no pudimos comprobar su lectura. No hace falta seleccionar un archivo para verificar el acceso; revisá este aviso.'};}
+  return H.json({id:row?.id||null,version:row?.version||0,zurichMotor:{...view,...storage}});
+ }
  if(req.method!=='POST')H.fail(405,'METHOD','Usá la ficha de Zurich.');
  const b=await H.body(req,4*1024*1024);if(b?.authorized!==true||!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion!==(row?.version||0))H.fail(409,'AUTHORIZATION_OR_VERSION','Confirmá la autorización y actualizá la ficha de Zurich.');
  if(Object.keys(b).some(k=>!['authorized','expectedVersion','credentials','parameters','action','environment'].includes(k)))H.fail(400,'INPUT','Usá los controles de Zurich.');

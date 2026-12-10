@@ -79,3 +79,31 @@ test('UI de Zurich escapa texto, distingue cuotas de premio y conserva Atrás y 
  w.document.querySelector('main').innerHTML=w.TuriZurichMotor.render(state,'producer');assert.equal(w.document.querySelectorAll('script').length,0);assert.ok(w.document.body.textContent.includes('<script>bad()</script>'));assert.ok(w.document.querySelector('[data-zm-action=save]'));assert.ok(w.document.body.textContent.includes('Atrás'));
  const result=zurichMotorNormalize(response(),zurichMotorParameters(parameters()),input,'production','TURI-FAKE',credentials);w.document.querySelector('main').innerHTML=w.TuriLiveCompare.offers(result);assert.ok(w.document.body.textContent.includes('Premio de la vigencia'));assert.ok(!w.document.body.textContent.includes('null cuota'));assert.ok(w.document.body.textContent.includes('Premio anual informado'));dom.window.close();
 });
+
+
+test('la ficha conserva parámetros sin recargar JSON e ignora el autocompletado al verificar accesos guardados',async()=>{
+ const dom=new JSDOM('<main></main>',{url:'https://turi.test',runScripts:'outside-only'}),w=dom.window,calls=[];
+ w.eval(readFileSync('public/zurich-motor.js','utf8'));
+ const view={configured:true,societyId:'700088',familyId:'8009',sourceName:'Archivo ficticio guardado',productionVerified:false,testVerified:false};
+ const ctx={user:{role:'producer'},modal(_title,html){w.document.querySelector('main').innerHTML=html;},changed(){},request:async(path,method,body)=>{calls.push({path,method,body});return {id:'FAKE',version:method?5:4,zurichMotor:method?{...view,productionVerified:true}:view,message:'Prueba confirmada'};}};
+ await w.TuriZurichSetup.open(ctx);const f=w.document.querySelector('form');
+ for(const k of ['aecUser','aecPassword','picUser','picPassword']){assert.equal(f.elements[k].disabled,true);assert.equal(f.elements[k].autocomplete,'new-password');f.elements[k].value='AUTOFILL_FICTICIO';}
+ f.elements.authorized.checked=true;
+ f.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:f.querySelector('[value="production"]')}));
+ for(let i=0;i<60&&f.dataset.busy==='1';i++)await new Promise(r=>setTimeout(r,5));
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[1].body)),{action:'verify',expectedVersion:4,authorized:true,environment:'production'});assert.ok(f.querySelector('#zurich-param-status').textContent.includes('Producción: verificada'));
+ f.elements.replaceAccess.checked=true;f.elements.replaceAccess.dispatchEvent(new w.Event('change'));assert.equal(f.elements.aecUser.disabled,false);assert.equal(f.elements.aecUser.value,'');dom.window.close();
+});
+test('reemplazar accesos conserva la referencia y los bytes cifrados de parámetros ya guardados',async t=>{
+ const f=await fixture(t),before=await f.stored(),ref=before.payload.zurichMotor.parameters;
+ const bytes=new Uint8Array(f.env.BUCKET.objects.get(ref.key).bytes);
+ const r=await f.config({action:'configure',credentials:{aecUser:credentials.aecUser,aecPassword:'NEW_FAKE_AEC_SECRET'}});assert.equal(r.status,200);
+ const after=await f.stored();assert.deepEqual(after.payload.zurichMotor.parameters,ref);assert.deepEqual(f.env.BUCKET.objects.get(ref.key).bytes,bytes);assert.equal(after.payload.zurichMotor.verification.production,undefined);
+});
+
+test('abrir la ficha vuelve a leer los parámetros cifrados y confirma los planes sin solicitar archivo',async t=>{
+ const f=await fixture(t),before=(await f.stored()).row.version;
+ const opened=await f.call('/zurich-motor/setup',{method:'GET'});assert.equal(opened.data.zurichMotor.parametersStored,true);assert.equal(opened.data.zurichMotor.localityCount,3);assert.deepEqual(opened.data.zurichMotor.planIds,['971']);assert.equal((await f.stored()).row.version,before);noSecrets(opened.data);
+ const ref=(await f.stored()).payload.zurichMotor.parameters;f.env.BUCKET.objects.delete(ref.key);
+ const missing=await f.call('/zurich-motor/setup',{method:'GET'});assert.equal(missing.data.zurichMotor.parametersStored,false);assert.match(missing.data.zurichMotor.parametersError,/no pudimos comprobar/);
+});

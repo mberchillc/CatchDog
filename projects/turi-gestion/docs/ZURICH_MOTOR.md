@@ -30,3 +30,6 @@ La interfaz se ofrece en todas las vistas PAS. Ningún Productor hereda los acce
 ## Validación
 445 pruebas de regresión, incluyendo ocho específicas de Zurich. Comprobación visual con cuentas y datos ficticios: recuperar parámetros, guardar condiciones, cotizar, regresar a Cotizaciones y retomar el mismo resultado; sin errores de consola.
 La comprobación del recorrido publicado y la verificación de la conexión desde Cloudflare deben registrarse al activar el acceso en el perfil titular.
+
+## Comprobación de persistencia · 10/12/2026
+La ficha relee y descifra el archivo privado al abrirse, valida su huella y muestra la cantidad de localidades y planes recuperados. El selector de archivo vacío conserva los parámetros. Los accesos guardados están bloqueados para edición hasta seleccionar «Editar accesos AEC/PIC guardados»; verificar sólo consulta los accesos persistidos, sin enviar valores autocompletados por el navegador.
