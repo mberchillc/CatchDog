@@ -33,3 +33,15 @@ La comprobación del recorrido publicado y la verificación de la conexión desd
 
 ## Comprobación de persistencia · 10/12/2026
 La ficha relee y descifra el archivo privado al abrirse, valida su huella y muestra la cantidad de localidades y planes recuperados. El selector de archivo vacío conserva los parámetros. Los accesos guardados están bloqueados para edición hasta seleccionar «Editar accesos AEC/PIC guardados»; verificar sólo consulta los accesos persistidos, sin enviar valores autocompletados por el navegador.
+
+## Preparación de emisión y conector TEST · 10/12/2026
+- Nuevo circuito por expediente para recuperar parámetros, cotizar, seleccionar una alternativa y preparar la orden EmisionOrdenStruct.
+- El Productor conserva Guardar, Editar, Atrás y Adelante, reenvío al cliente y aprobación final de la planilla.
+- Persona física argentina, DNI, titular, consumidor final, auto usado a nafta, particular, sin GNC, rastreador ni accesorios. Estado de Cuenta mensual, condiciones reales recuperadas de la cotización.
+- Se conservan por separado datos, archivos, condiciones, revisión, intentos anteriores y atribución del operador. Editar invalida la revisión; el envío exige aprobación vigente y los mismos documentos.
+- El conector sólo puede enviar órdenes a TEST. Rechaza producción tanto en la API como en el transporte, antes de efectuar una llamada.
+- Se persiste una reserva con referencia externa antes del envío. Timeout, interrupción o respuesta incongruente bloquean la repetición. No se anuncia recuperación automática: debe aclararse con Zurich.
+- La respuesta separa solicitud recibida, inspección requerida y referencias de preemisión. No registra pólizas reales ni cobertura por la sola presencia de un número.
+- El documento admite DocLink en la respuesta. Falta validarlo y confirmar semántica de preemisión, inspecciones y entrega antes de habilitar producción.
+- Pruebas con dobles de servicio y datos ficticios. El ensayo externo sigue pendiente: Zurich rechazó la autenticación TEST aun cuando el alta dice que los accesos sirven para ambos ambientes.
+

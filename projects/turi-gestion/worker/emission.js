@@ -5,6 +5,7 @@ import {documentType,documentUsageSQL,documentUsageArgs} from './documents.js';
 import IS_SCHEMA from '../public/intake-schema.json' with {type:'json'};
 import {emissionSnapshotHash,emissionProviderDraft,emissionMercantilRiskHash} from './emission-state.js';
 import {mercantilEmissionApi} from './mercantil-emission.js';
+import {zurichEmissionApi,zurichEmissionView,zurichEmissionHash} from './zurich-emission.js';
 import {norteEmissionApi} from './norte-emission.js';
 const IS_ID=/^[A-Za-z0-9_-]{10,80}$/,IS_MAX_FILE=10*1024*1024;
 const isAAD=r=>'emission:'+r.tenant_id+':'+r.owner_id+':'+r.id;
@@ -52,7 +53,7 @@ export async function emissionApi(req,env,u,companies,H){
  const get=async id=>{if(!IS_ID.test(id||''))fail(404,'NOT_FOUND','No encontramos el caso.');const r=await first(env,'SELECT * FROM work_emission_cases WHERE id=? AND tenant_id=?'+(u.role==='superadmin'?'':' AND owner_id=?'),id,u.tenant_id,...(u.role==='superadmin'?[]:[u.id]));if(!r)fail(404,'NOT_FOUND','No encontramos el caso.');await requireUnarchived(env,r,'emission',fail);return r;};
  const decode=r=>unseal(env,r.payload,isAAD(r));
  const files=async r=>(await Promise.all((await all(env,"SELECT * FROM work_emission_files WHERE case_id=? AND state='ready'",r.id)).map(async f=>{const p=await unseal(env,f.payload,'meta:'+isFileAAD(f));return {id:f.id,mime:f.mime,bytes:f.bytes,imported:!!f.imported,...p};})));
- const full=async r=>{const {payload,response_payload,token_hash,response_hash,claim_token,...meta}=r,p=await decode(r);return {...meta,...p,response:response_payload?await unseal(env,response_payload,'response:'+isAAD(r)):null,files:await files(r),missing:dataFor(p.data||{},r.branch).missing};};
+ const full=async r=>{const {payload,response_payload,token_hash,response_hash,claim_token,...meta}=r,p=await decode(r);return {...meta,...p,...(p.zurichOperational?{zurichOperational:zurichEmissionView(p.zurichOperational)}:{}),response:response_payload?await unseal(env,response_payload,'response:'+isAAD(r)):null,files:await files(r),missing:dataFor(p.data||{},r.branch).missing};};
  async function publicCase(b){
   if(!IS_ID.test(b?.id||'')||typeof b.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(b.token))fail(403,'FORM_LINK','El enlace no está disponible. Pedí un enlace nuevo a tu productor.');
   const r=await first(env,"SELECT c.* FROM work_emission_cases c JOIN pilot_users u ON u.id=c.owner_id AND u.tenant_id=c.tenant_id WHERE c.id=? AND c.token_hash=? AND c.token_expires_at>? AND c.token_revoked_at IS NULL AND u.disabled=0 AND "+archiveActiveSQL('emission','c'),b.id,digest(b.token),NOW());if(!r)fail(403,'FORM_LINK','El enlace venció o fue revocado. Pedí otro a tu productor.');return r;
@@ -113,6 +114,7 @@ export async function emissionApi(req,env,u,companies,H){
  }
  const r=parts[0]?await get(parts[0]):null;
  if(r&&parts[1]==='mercantil')return mercantilEmissionApi(req,env,u,r,H);
+ if(r&&parts[1]==='zurich')return zurichEmissionApi(req,env,u,r,H);
  if(r&&parts[1]==='norte')return norteEmissionApi(req,env,u,r,H);
  if(r&&parts[1]==='upload'&&req.method==='POST')return uploadPublic(r);
  if(req.method==='GET'&&r){
@@ -140,6 +142,7 @@ export async function emissionApi(req,env,u,companies,H){
  const p=await decode(r),action=parts[1]||'save';
  if(p.expressClaim&&NOW()-(p.customerProposal?.express?.activatedAt||0)<60000)fail(409,'EXPRESS_PENDING','El aviso Express se está preparando. Esperá su resultado antes de modificar el trámite.');
  if(p.expressClaim)delete p.expressClaim;
+ if(p.zurichOperational?.operation?.status==='pending')fail(409,'CASE_BUSY','Hay una operación de Zurich en curso. Conservá el intento y revisá su resultado antes de modificarlo.');
  if(p.mercantilProduction?.operation?.status==='pending')fail(409,'CASE_BUSY','Esperá el resultado de Mercantil antes de modificar el expediente.');
  if(p.norteOperational?.operation?.status==='pending'){
   const op=p.norteOperational.operation,old=p.providerDraft||{},candidate=b.providerDraft?emissionProviderDraft(b.providerDraft):old,nav=new Set(['n_action','n_page','n_recover','n_component','n_query','n_photo','n_file','n_geo']);
@@ -206,6 +209,7 @@ export async function emissionApi(req,env,u,companies,H){
   const n=dataFor(b.data||p.data||{},r.branch),payload={...p,title:text(b.title)||p.title,data:n.data,proposal:b.proposal===undefined?p.proposal:text(b.proposal,3000),notes:b.notes===undefined?p.notes:text(b.notes,3000)},claim=opaque(24),stamp=NOW(),expected=version(b.expectedVersion);
   if(b.workflowStep!==undefined){if(!Number.isSafeInteger(b.workflowStep)||b.workflowStep<0||b.workflowStep>10)fail(400,'STEP','Elegí un paso válido.');payload.workflowStep=b.workflowStep;}
   if(b.providerDraft!==undefined){try{payload.providerDraft=emissionProviderDraft(b.providerDraft);}catch{fail(400,'DRAFT','Revisá los campos de la compañía.');}}
+  if(p.zurichOperational){const changed=zurichEmissionHash({...r,company_id:companyId},payload)!==zurichEmissionHash(r,p);if(changed&&(p.zurichOperational.receipt||p.zurichOperational.uncertain))fail(409,'ZURICH_SENT','Zurich ya recibió la orden o su resultado está pendiente. Conservá este caso.');if(changed)payload.zurichOperational={...p.zurichOperational,review:null};}
   if(p.norteOperational?.request&&emissionSnapshotHash({...r,company_id:companyId},payload)!==emissionSnapshotHash(r,p))fail(409,'REQUEST_EXISTS','La solicitud de El Norte ya fue enviada. Conservá el expediente y prepará otro caso para un cambio de riesgo.');
   if(emissionSnapshotHash({...r,company_id:companyId},payload)!==emissionSnapshotHash(r,p))delete payload.finalApproval;
   const cipher=await seal(env,payload,isAAD(r));
@@ -253,3 +257,4 @@ export async function emissionApi(req,env,u,companies,H){
   }catch(e){const latest=await first(env,'SELECT * FROM work_emission_files WHERE id=?',id);if(latest?.state==='ready'&&latest.object_key===key&&latest.lease_token===lease)return json({id,reused:true});try{await env.BUCKET.delete(key)}catch{}await run(env,"UPDATE work_emission_files SET state='failed',lease_expires_at=0 WHERE id=? AND lease_token=? AND state='uploading'",id,lease);if(e.status)throw e;fail(503,'FILE','No pudimos guardar el archivo. Reintentá con la misma selección.');}
  }
 }
+
