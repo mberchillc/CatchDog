@@ -61,6 +61,13 @@ window.TuriMultiQuote=(()=>{
   finally{if(turn===generation){state.busy=false;paint();if(kind==='request'){const card=document.querySelector('#mq-live')||document.querySelector('#mq-estimate');card?.focus({preventScroll:true});card?.scrollIntoView?.({behavior:'smooth',block:'start'});}}}
  }
 
+ async function zurichAction(kind){
+  if(state.busy||!state.record)return;if(state.dirty){state.error='Guardá los cambios del pedido antes de consultar Zurich.';paint();return;}
+  const draft={...(state.record.comparison?.draft||{}),...state.liveDraft,...window.TuriLiveCompare.read()},confirmed=document.querySelector('#zm-confirm')?.checked===true;
+  if(kind==='quote'&&!confirmed){state.error='Confirmá la versión, guarda y condiciones de Zurich.';paint();return;}
+  const turn=generation;state.liveDraft=draft;state.busy=true;state.error='';paint();
+  try{const r=await ctx.request('/work/multiquote/zurich/'+encodeURIComponent(state.record.id),'POST',{action:kind,expectedVersion:state.record.version,draft,confirmed});if(turn!==generation)return;state.record={...state.record,...r.record};state.liveDraft={};state.notice='Condiciones de Zurich guardadas con el pedido.';await ctx.changed?.();}catch(e){if(turn!==generation)return;if(e.status===401){ctx.expired(e);return;}state.error=e.message;}finally{if(turn===generation){state.busy=false;paint();document.querySelector('#mq-zurich')?.scrollIntoView?.({block:'start'});}}
+ }
  async function liveAction(kind){
   if(state.busy||!state.record)return;
   if(state.dirty){state.error='Guardá los cambios del pedido antes de consultar las compañías.';paint();return;}
@@ -95,7 +102,7 @@ window.TuriMultiQuote=(()=>{
  async function resume(id){const turn=generation;const r=await ctx.request('/work/multiquote/requests/'+encodeURIComponent(id));if(turn!==generation)return false;const savedCatalog=state.catalog;state=blank();state.catalog=savedCatalog;state.connections=null;state.record=r.record;state.description=r.record.description;state.risk=r.record.risk;state.details=r.record.details;state.commercial=r.record.commercial;state.clientId=r.record.clientId;state.orientation=r.orientation;return true;}
  document.addEventListener('input',e=>{if(!e.target.closest('#mq-request'))return;readForm();markDirty();const s=document.querySelector('#mq-savings');if(s)s.innerHTML=savings();const stale=document.querySelector('.mq-request-result');if(stale&&state.record)stale.setAttribute('data-unsaved','true');});
  document.addEventListener('change',e=>{if(e.target.closest('#mq-request')){readForm();markDirty();}});
- document.addEventListener('click',async e=>{const live=e.target.closest('[data-mql-action]');if(live&&ctx&&!state.busy&&!live.disabled){await liveAction(live.dataset.mqlAction);return;}const b=e.target.closest('[data-mq]');if(!b||!ctx||state.busy)return;
+ document.addEventListener('click',async e=>{const zm=e.target.closest('[data-zm-action]');if(zm&&ctx&&!state.busy&&!zm.disabled){await zurichAction(zm.dataset.zmAction);return;}const live=e.target.closest('[data-mql-action]');if(live&&ctx&&!state.busy&&!live.disabled){await liveAction(live.dataset.mqlAction);return;}const b=e.target.closest('[data-mq]');if(!b||!ctx||state.busy)return;
   if(b.dataset.mq==='pdf')await download();
   if(b.dataset.mq==='load'){await load();paint();}
   if(b.dataset.mq==='new'){const catalog=state.catalog;reset();state.catalog=catalog;paint();}

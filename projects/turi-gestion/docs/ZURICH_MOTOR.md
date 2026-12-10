@@ -1,0 +1,32 @@
+# Zurich · Automotores
+Revisión: 09/12/2026.
+
+El correo de Atención a Canales del 09/12/2026 confirma cotización y emisión de Motor, accesos AEC/PIC para TEST y producción, sin lista de IP. Autoriza únicamente los planes 971 y 2084. Los adjuntos originales y los parámetros de cada sociedad son privados; no se versionan aquí.
+
+## Alcance operativo publicado
+- Compañías: configuración individual AEC/PIC y parámetros de la sociedad, cifrados; verificación de cada ambiente por separado.
+- Multicotizador: tercera compañía independiente sobre el mismo pedido. Recupera localidades y planes del archivo oficial; consulta el precio mediante CotizarAutomovilStruct en producción.
+- Autos usados de uso particular, persona física titular y consumidor final, sin GNC, rastreador ni accesorios; póliza mensual y Estado de Cuenta.
+- La versión se identifica por código InfoAuto confirmado por el Productor. Puede tomar el código del catálogo de Mercantil si corresponde a la misma versión; no se infiere un código de un nombre aproximado.
+- Solicitud y documentos: el circuito editable de Formularios y emisión admite Zurich. Puede enviar el formulario al cliente y recibir correcciones. La ejecución de EmisionOrdenStruct queda pendiente de ensayo controlado en TEST. No hay órdenes reales automáticas.
+- Cartera, cobranzas, siniestros y descarga de póliza no están incluidos en la habilitación recibida ni se anuncian como conectados.
+
+## Verificaciones externas
+Los dos WSDL respondieron HTTP 200. TEST respondió HTTP 200 con estado Warning y rechazo de autenticación. Producción respondió OK a cotizaciones del vehículo de ejemplo de la documentación (sin identidad de un cliente); los planes 971 y 2084 devolvieron ocho alternativas cada uno. No se emitieron pólizas.
+La comisión 0% que figura dentro del rango del Excel fue rechazada por el servicio. El ensayo con 15%, informado por el propio cuadro comercial, fue aceptado en ambos planes. La verificación técnica usa esa condición; el Productor debe ingresar y revisar la condición comercial de su cotización. No se asumen descuentos.
+Las URL de WSDL están intercambiadas en un apartado del PDF de cotización; los hosts se fijan por su entorno nominal y por el documento de emisión concordante. No se toma ninguna URL del navegador o del usuario para enviar accesos.
+
+## Importes y trazabilidad
+Premio de vigencia, premio anual, prima proporcional y suma asegurada se conservan separados. Una cantidad de cuotas 0 no se convierte en una cuota ficticia. La respuesta confirma fechas, días y plan de pago efectivo.
+CotizarAutomovilStruct no devuelve un presupuesto persistido. Se identifica la operación como «Consulta Turi», sin presentar OrdenID=1 como número de presupuesto o de póliza. Para emitir habrá que validar el circuito específico de emisión.
+Las ofertas incluyen coberturas y sumas, franquicia, comentarios y las excepciones de suscripción informadas. Cambiar el riesgo conserva los resultados como antecedente; un resultado incierto bloquea el reenvío.
+
+## Privacidad y configuración
+Los accesos están en el registro cifrado de la conexión del Productor. Los parámetros completos se guardan cifrados en R2 y se referencian con huella SHA-256 y ámbito de organización/Productor. No se incluye el Excel comercial en recursos públicos.
+Los identificadores de localidad no son únicos entre provincias: la selección usa provincia, identificador y CP. Los campos de precios sólo se llenan con respuesta de Zurich.
+Al cambiar accesos, parámetros o código se invalida la verificación correspondiente. La supervisión conserva la atribución del Superadmin y del Productor.
+La interfaz se ofrece en todas las vistas PAS. Ningún Productor hereda los accesos de Dani.
+
+## Validación
+445 pruebas de regresión, incluyendo ocho específicas de Zurich. Comprobación visual con cuentas y datos ficticios: recuperar parámetros, guardar condiciones, cotizar, regresar a Cotizaciones y retomar el mismo resultado; sin errores de consola.
+La comprobación del recorrido publicado y la verificación de la conexión desde Cloudflare deben registrarse al activar el acceso en el perfil titular.

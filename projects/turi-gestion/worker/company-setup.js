@@ -1,3 +1,4 @@
+import {zurichMotorView} from './zurich-motor.js';
 import {opaque,seal,unseal,NOW,digest} from './security.js';
 import {norteFlowView,norteProductionView,mercantilBranchesView} from './integration-expansion.js';
 
@@ -22,7 +23,7 @@ export function mercantilProductionView(payload={}){
 }
 export function companySetupView(row,payload={}){
  const access=companyAccessState(payload),pas=String(payload.pasCode||'');
- return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload),norteFlow:norteFlowView(payload),norteProduction:norteProductionView(payload),mercantilBranches:mercantilBranchesView(payload),atmDevelopment:atmDevelopmentView(payload)};
+ return {id:row?.id||null,version:row?.version||0,status:row?.status||'not_registered',pasConfigured:!!pas,pasHint:pas?'••••'+pas.slice(-4):'',taxId:access.taxId,portalConfigured:!!(access.portal.username&&access.portal.password),apiConfigured:Object.fromEntries(COMPANY_API_FIELDS.map(k=>[k,!!access.api[k]])),qaAuthenticated:row?.status==='qa_auth_verified',portfolioAvailable:false,automaticQuotes:false,production:mercantilProductionView(payload),norteSandbox:norteSandboxView(payload),norteFlow:norteFlowView(payload),norteProduction:norteProductionView(payload),mercantilBranches:mercantilBranchesView(payload),atmDevelopment:atmDevelopmentView(payload),zurichMotor:zurichMotorView(payload)};
 }
 export function norteSandboxView(payload={}){
  const c=companyAccessState(payload).api,p=payload.norteSandbox||{},configured=!!(payload.pasCode&&c.clientId&&c.clientSecret&&c.apiKey);
@@ -86,6 +87,7 @@ export async function companySetupApi(req,env,u,companyId,companies,{json,fail,f
  const keepAtm=companyId==='atm'&&atmDevelopmentView(previous).verified&&before===JSON.stringify(access.api)&&beforePas===pas&&atmVendor===priorVendor;
  const status=keepAtm?'development_verified':keepQa?'qa_auth_verified':keepNorte?(norteSandboxView(previous).verified?'sandbox_verified':'sandbox_authenticated'):credentialsPresent?'credentials_saved':'registered',method=keepAtm?'atm_development':keepQa?'mercantil_qa':keepNorte?'norte_sandbox':credentialsPresent?'configuration':'pas_only';
  const version=(row?.version||0)+1,id=row?.id||opaque(16),stamp=NOW(),packed=companyAccessPack(previous,access,pas);
+ if(companyId==='zurich'&&packed.zurichMotor&&beforePas!==pas)packed.zurichMotor={...packed.zurichMotor,verification:{}};
  if(companyId==='atm')packed.atmDevelopment=keepAtm?previous.atmDevelopment:{vendorCode:atmVendor};
  if(!keepQa)delete packed.mercantilQaVerifiedAt;
  if(!keepNorte)delete packed.norteSandbox;

@@ -8,6 +8,7 @@ import { mercantilAutoQaApi } from './mercantil-auto-qa.js';
 import { mercantilProductionApi } from './mercantil-production.js';
 import { norteSandboxApi } from './norte-sandbox.js';
 import {mercantilBranchesApi,norteExpansionApi} from './integration-expansion.js';
+import { zurichMotorSetupApi } from './zurich-motor.js';
 import { atmDevelopmentApi } from './atm-development.js';
 import { companySetupApi } from './company-setup.js';
 import { assistantsApi } from './assistants.js';
@@ -196,6 +197,7 @@ async function privateApi(req,env,companies,u,{audit,current,rate}){
  }
  if(/^\/api\/pilot\/company-setup\/[^/]+$/.test(path))return companySetupApi(req,env,u,path.split('/')[4],companies,{json,fail,first,run,audit,body,rate,current});
  if(path==='/api/pilot/companies'&&req.method==='GET')return json({companies:companies.map(c=>({id:c.id,name:c.name,portal:c.portal,api:c.api,setup:c.setup})),limit:15});
+ if(path==='/api/pilot/zurich-motor/setup')return zurichMotorSetupApi(req,env,u,{json,fail,first,run,audit,body,rate,current});
  if(path==='/api/pilot/connections'&&req.method==='GET'){
   onlyProducer(u);const rows=await all(env,'SELECT id,company_id,method,status,version,authorized,created_at,updated_at FROM pilot_connections WHERE tenant_id=? AND producer_id=? ORDER BY created_at',u.tenant_id,u.id);return json({connections:rows,limit:15});
  }
@@ -211,7 +213,7 @@ async function privateApi(req,env,companies,u,{audit,current,rate}){
  if(path==='/api/pilot/connections'&&req.method==='POST'){
   onlyProducer(u);await rate(env,'vault:'+u.id,30);const b=await body(req);if(b.method!=='pas_only'&&env.TURI_ENABLE_PORTAL_SECRETS!=='1')fail(409,'CONNECTOR_NOT_ENABLED','Primero validaremos el conector de esta compañía. Por ahora registrá sólo tu código PAS.');if(!companies.some(c=>c.id===b.companyId))fail(400,'COMPANY','Elegí una compañía del listado.');if(!['pas_only','portal','api_key'].includes(b.method))fail(400,'METHOD','Elegí el tipo de acceso.');const pas=clean(b.pasCode,120),username=clean(b.portalUser,160),password=typeof b.portalPassword==='string'?b.portalPassword.slice(0,512):'',apiKey=typeof b.apiKey==='string'?b.apiKey.slice(0,4096):'';
   if(!pas||b.authorized!==true||(b.method==='portal'&&(!username||!password))||(b.method==='api_key'&&!apiKey))fail(400,'REQUIRED','Completá los datos del acceso y confirmá tu autorización.');
-  const existing=await first(env,'SELECT * FROM pilot_connections WHERE tenant_id=? AND producer_id=? AND company_id=?',u.tenant_id,u.id,b.companyId);const id=existing?.id||opaque(16);const version=(existing?.version||0)+1;const oldPayload=existing?await unseal(env,existing.encrypted_payload,`connection:${u.tenant_id}:${u.id}:${b.companyId}:${existing.version}`):{};const nextPayload=b.method==='pas_only'?{...oldPayload,pasCode:pas}:{...oldPayload,pasCode:pas,portalUser:username,portalPassword:password,apiKey};delete nextPayload.mercantilQaVerifiedAt;const payload=await seal(env,nextPayload,`connection:${u.tenant_id}:${u.id}:${b.companyId}:${version}`);
+  const existing=await first(env,'SELECT * FROM pilot_connections WHERE tenant_id=? AND producer_id=? AND company_id=?',u.tenant_id,u.id,b.companyId);const id=existing?.id||opaque(16);const version=(existing?.version||0)+1;const oldPayload=existing?await unseal(env,existing.encrypted_payload,`connection:${u.tenant_id}:${u.id}:${b.companyId}:${existing.version}`):{};const nextPayload=b.method==='pas_only'?{...oldPayload,pasCode:pas}:{...oldPayload,pasCode:pas,portalUser:username,portalPassword:password,apiKey};delete nextPayload.mercantilQaVerifiedAt;if(b.companyId==='zurich'&&pas!==oldPayload.pasCode&&nextPayload.zurichMotor)nextPayload.zurichMotor={...nextPayload.zurichMotor,verification:{}};const payload=await seal(env,nextPayload,`connection:${u.tenant_id}:${u.id}:${b.companyId}:${version}`);
   if(existing){const expected=Number(b.expectedVersion);if(expected!==existing.version)fail(409,'VERSION','Este acceso cambió. Actualizá la lista antes de reemplazarlo.');const r=await run(env,'UPDATE pilot_connections SET method=?,encrypted_payload=?,version=?,authorized=1,status=?,updated_at=? WHERE id=? AND producer_id=? AND tenant_id=? AND version=?',b.method,payload,version,'registered',NOW(),id,u.id,u.tenant_id,expected);if(r.meta.changes!==1)fail(409,'VERSION','Este acceso cambió. Actualizá la lista.');}
   else{const r=await run(env,'INSERT INTO pilot_connections (id,tenant_id,producer_id,company_id,method,encrypted_payload,status,version,authorized,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT count(*) FROM pilot_connections WHERE producer_id=? AND tenant_id=?)<15',id,u.tenant_id,u.id,b.companyId,b.method,payload,'registered',version,NOW(),NOW(),u.id,u.tenant_id);if(r.meta.changes!==1)fail(409,'LIMIT','Ya tenés 15 compañías registradas. Podés reemplazar o quitar una.');}
   await audit(env,u,existing?'connection.replaced':'connection.created',id);return json({id,status:'registered',message:'Acceso guardado. La integración con esta compañía está pendiente de validación.'},existing?200:201);
@@ -267,7 +269,7 @@ async function privateApi(req,env,companies,u,{audit,current,rate}){
 async function supervisionApi(req,env,companies){
  const actor=await current(req,env);
  if(actor.role!=='superadmin')fail(403,'ADMIN_ONLY','Esta vista pertenece al superadministrador.');
- const url=new URL(req.url),match=/^\/api\/pilot\/supervision\/([A-Za-z0-9_-]{1,100})\/(auth\/me|assistants(?:\/[A-Za-z0-9_-]+(?:\/test)?)?|companies|connections(?:\/[A-Za-z0-9_-]+(?:\/(?:mercantil-qa(?:\/(?:read|auto))?|mercantil-production|mercantil-branches|norte-production|norte-sandbox(?:\/flow-test)?|atm-development))?)?|audit|company-setup\/[A-Za-z0-9_-]+|work\/[A-Za-z0-9_/-]+|documents(?:\/[A-Za-z0-9_/-]+)?)$/.exec(url.pathname);
+ const url=new URL(req.url),match=/^\/api\/pilot\/supervision\/([A-Za-z0-9_-]{1,100})\/(auth\/me|assistants(?:\/[A-Za-z0-9_-]+(?:\/test)?)?|companies|zurich-motor\/setup|connections(?:\/[A-Za-z0-9_-]+(?:\/(?:mercantil-qa(?:\/(?:read|auto))?|mercantil-production|mercantil-branches|norte-production|norte-sandbox(?:\/flow-test)?|atm-development))?)?|audit|company-setup\/[A-Za-z0-9_-]+|work\/[A-Za-z0-9_/-]+|documents(?:\/[A-Za-z0-9_/-]+)?)$/.exec(url.pathname);
  if(!match)fail(404,'NOT_FOUND','No encontramos esa vista de supervisión.');
  const producerId=match[1];
  const target=await first(env,"SELECT * FROM pilot_users WHERE id=? AND tenant_id=? AND role='producer' AND disabled=0",producerId,actor.tenant_id);

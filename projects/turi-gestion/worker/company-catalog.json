@@ -290,27 +290,23 @@
     "name": "Zurich",
     "portal": "https://www.zurich.com.ar/",
     "api": {
-      "status": "to_verify",
-      "label": "Portal técnico identificado · producto y acceso por validar",
-      "source": "https://www.api-test.zurich.com.ar/apis",
-      "requires": "Confirmar API de Automotores/Hogar y habilitación para Daniel."
+      "status": "configured_by_producer",
+      "label": "Automotores · cotización y emisión habilitadas por Zurich; verificación por Productor",
+      "source": "https://www.servicioszurich.com.ar/ws/servicioscanales.asmx?WSDL",
+      "requires": "Accesos AEC/PIC y parámetros propios de la sociedad. Sólo planes 971/2084. TEST pendiente de validar."
     },
     "setup": {
       "priority": 8,
-      "apiFields": [
-        "username",
-        "password",
-        "apiKey"
-      ],
-      "documentation": "https://www.api-test.zurich.com.ar/apis",
-      "summary": "Portal técnico de Argentina identificado. El catálogo, productos y credenciales requieren habilitación.",
+      "apiFields": [],
+      "documentation": "https://www.servicioszurich.com.ar/ws/servicioscanales.asmx?WSDL",
+      "summary": "Automotores: cotización API en producción y preparación del expediente. Emisión pendiente de ensayo en TEST; este alta no incluye cartera, cobranzas ni siniestros.",
       "steps": [
-        "Pedí a tu ejecutivo acceso al portal técnico de APIs de Zurich Argentina.",
-        "Solicitá los servicios de cartera y cotización, su documentación y ambiente de pruebas.",
-        "Confirmá cómo vinculan tu código PAS y qué credenciales debe usar Turi.",
-        "Guardá las credenciales emitidas para preparar la prueba."
+        "Solicitá a Canales los accesos AEC y PIC y el Excel de parámetros de tu sociedad.",
+        "Cargá los accesos y el archivo de parámetros preparado para Turi en esta cuenta.",
+        "Verificá producción y TEST por separado. Sólo se admiten los planes 971/2084 autorizados.",
+        "Cotizá Autos desde Multicotizador. Prepará el formulario y documentos del cliente antes de emitir."
       ],
-      "reviewedOn": "2026-11-04",
+      "reviewedOn": "2026-12-09",
       "selectionBasis": "Prioridad operativa del piloto: cartera PAS y evidencia del canal de integración."
     }
   },

@@ -1,3 +1,4 @@
+import {zurichMotorComparisonApi} from './zurich-motor.js';
 import {multiquoteLiveApi,multiquoteComparisonView,multiquoteComparisonBusy} from './multiquote-live.js';
 import {requireUnarchived,archiveActiveSQL} from './record-archive.js';
 import {seal,unseal,opaque,NOW,codeHash} from './security.js';
@@ -161,6 +162,7 @@ export async function mqIntakeView(env,row){
 
 export async function multiquoteApi(req,env,u,path,H){
  const {json,fail,body,rate,first,run,audit}=H;
+ if(path.startsWith('/multiquote/zurich/'))return zurichMotorComparisonApi(req,env,u,path,H);
  if(path.startsWith('/multiquote/live/'))return multiquoteLiveApi(req,env,u,path,H);
  if(path==='/multiquote/catalog'&&req.method==='GET')return json({catalog:MQ_SOURCE_LIBRARY,candidates:MQ_CANDIDATES});
  const match=path.match(/^\/multiquote\/requests\/([A-Za-z0-9_-]{10,80})$/);

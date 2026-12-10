@@ -1,3 +1,4 @@
+import {zurichMotorView,ZURICH_DRAFT_KEYS} from './zurich-motor.js';
 import {seal,unseal,NOW,opaque} from './security.js';
 import {companySessionGuard,mercantilProductionView} from './company-setup.js';
 import {norteProductionView,norteOperationalCall} from './integration-expansion.js';
@@ -9,7 +10,7 @@ import {archiveActiveSQL,requireUnarchived} from './record-archive.js';
 // issuance, payment, shared-account fallback, or synthetic insurer prices.
 const mqlAAD=r=>'mq:'+r.tenant_id+':'+r.owner_id+':'+r.id;
 const mqlBase='/Emision/Configuracion/Vehiculos/';
-const mqlKeys=['province','mVehicle','mLocality','mScheme','nBrand','nModel','nVersion','nLocality','nUse','nRC','nAdjust','nValue','start','installments','iibb'];
+const mqlKeys=['province','mVehicle','mLocality','mScheme','nBrand','nModel','nVersion','nLocality','nUse','nRC','nAdjust','nValue','start','installments','iibb',...ZURICH_DRAFT_KEYS];
 const mqlText=(v,n=180)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,n):'';
 const mqlInt=(v,min=1,max=999999999)=>/^\d{1,12}$/.test(String(v??''))&&Number.isSafeInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
 const mqlUnwrap=r=>r?.Resultado&&typeof r.Resultado==='object'&&!Array.isArray(r.Resultado)?{...r,...r.Resultado}:r;
@@ -28,7 +29,7 @@ export async function multiquoteLiveApi(req,env,u,path,H){
  const {json,fail,first,run,body,rate,audit,current}=H;
  if(u.role!=='producer')fail(403,'PRODUCER_ONLY','Elegí un Productor en «Ver como» para usar sus conexiones y conservar la titularidad.');
  const connections=await mqlConnections(env,u,H);
- if(path==='/multiquote/live/connections'&&req.method==='GET')return json({providers:['mercantil','norte'].map(id=>({id,connected:!!connections[id],environment:'production',branch:'Autos'}))});
+ if(path==='/multiquote/live/connections'&&req.method==='GET'){const zr=await first(env,"SELECT * FROM pilot_connections WHERE tenant_id=? AND producer_id=? AND company_id='zurich' AND authorized=1",u.tenant_id,u.id),zp=zr?await unseal(env,zr.encrypted_payload,`connection:${u.tenant_id}:${u.id}:zurich:${zr.version}`):{};return json({providers:[...['mercantil','norte'].map(id=>({id,connected:!!connections[id],environment:'production',branch:'Autos'})),{id:'zurich',connected:zurichMotorView(zp).productionVerified,environment:'production',branch:'Autos'}]});}
  const match=path.match(/^\/multiquote\/live\/([A-Za-z0-9_-]{10,80})$/);if(!match||req.method!=='POST')fail(404,'NOT_FOUND','Consulta no disponible.');
  const r=await first(env,'SELECT * FROM work_quote_intakes WHERE id=? AND tenant_id=? AND owner_id=?',match[1],u.tenant_id,u.id);if(!r)fail(404,'NOT_FOUND','No encontramos ese pedido.');await requireUnarchived(env,r,'quoteIntakes',fail);
  const p=await unseal(env,r.payload,mqlAAD(r)),b=await body(req,16384);
@@ -39,13 +40,14 @@ export async function multiquoteLiveApi(req,env,u,path,H){
  const fresh=async()=>{const a=await current(req,env);if(a.id!==u.id||a.role!=='producer'||a.tenant_id!==u.tenant_id)fail(403,'PRODUCER_ONLY','La sesión cambió.');return a;};
  const active=await fresh(),s=p.comparison||{},d=mqlDraft(b.draft||s.draft),risk=p.risk||{},details=p.details||{};
  if(multiquoteComparisonBusy(s))fail(409,'QUOTE_PENDING','Hay una consulta pendiente o sin respuesta confirmada. Conservamos el intento: no vuelvas a enviarlo.');
- if(Object.values(s.results||{}).some(x=>x.status==='quoted')&&b.action==='catalogs')fail(409,'QUOTE_EXISTS','Estas cotizaciones ya están guardadas. Para cambiar condiciones, editá y guardá el pedido; el antecedente se conserva.');
+ if(['mercantil','norte'].some(id=>s.results?.[id]?.status==='quoted')&&b.action==='catalogs')fail(409,'QUOTE_EXISTS','Estas cotizaciones ya están guardadas. Para cambiar condiciones, editá y guardá el pedido; el antecedente se conserva.');
  if(!risk.brand||!risk.model||!risk.year||!/^\d{4}$/.test(risk.postalCode||''))fail(400,'RISK','Completá marca, modelo, año y código postal de cuatro dígitos, y guardá el pedido. Este circuito conectado es de Autos.');
  const bound=Object.fromEntries(Object.entries(connections).map(([id,c])=>[id,{id:c.row.id,version:c.row.version,pas:c.pas}]));
  if(s.bindings&&JSON.stringify(s.bindings)!==JSON.stringify(bound)&&b.action!=='catalogs')fail(409,'ACCESS_CHANGED','Las conexiones cambiaron. Consultá nuevamente los catálogos.');
+ if(s.results?.zurich?.status==='quoted'&&ZURICH_DRAFT_KEYS.some(k=>(s.draft?.[k]||'')!==d[k]))fail(409,'QUOTE_EXISTS','Las condiciones cotizadas de Zurich se conservan. Editá y guardá el pedido para iniciar otra comparación.');
  for(const id of ['mercantil','norte'])if(s.results?.[id]?.status==='quoted'){const keys=id==='mercantil'?['mVehicle','mLocality','mScheme']:mqlKeys.filter(k=>!k.startsWith('m'));if(keys.some(k=>(s.draft?.[k]||'')!==d[k]))fail(409,'QUOTE_EXISTS','Las condiciones ya cotizadas se conservan. Editá y guardá el pedido para iniciar otra comparación.');}
  let next={...s,draft:d,bindings:bound,results:{...(s.results||{})},errors:{},updatedAt:NOW()};
- if(b.action==='catalogs')next={draft:d,bindings:bound,results:{},errors:{},updatedAt:NOW()};
+ if(b.action==='catalogs')next={draft:d,bindings:bound,results:s.results?.zurich?{zurich:s.results.zurich}:{},errors:{},updatedAt:NOW(),...(s.zurich?{zurich:s.zurich}:{})};
  if(b.action==='quote'&&b.confirmed!==true)fail(400,'CONFIRM','Confirmá que ambas selecciones corresponden al mismo vehículo y localidad.');
  const operation={id:opaque(16),status:'pending',action:b.action,startedAt:NOW(),actorId:u.delegation?.actorId||u.id};
  const guard=companySessionGuard(active),connectionSQL=Object.values(connections).map(()=> ' AND EXISTS(SELECT 1 FROM pilot_connections WHERE id=? AND version=? AND authorized=1)').join(''),connectionValues=Object.values(connections).flatMap(c=>[c.row.id,c.row.version]);

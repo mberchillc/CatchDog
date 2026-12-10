@@ -39,6 +39,7 @@ window.TuriCompanySetup=(()=>{
  }
 
  async function open(companyId){
+  if(companyId==='zurich'&&window.TuriZurichSetup)return window.TuriZurichSetup.open(ctx);
   const saved=ctx;if(!saved||saved.user.role!=='producer')return;
   const company=saved.companies.find(c=>c.id===companyId);if(!company?.setup?.priority)return;
   const d=await saved.request('/company-setup/'+encodeURIComponent(companyId));if(!active(saved))return;
