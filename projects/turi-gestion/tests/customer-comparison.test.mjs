@@ -111,7 +111,7 @@ async function selfFixture(t,company,{uncertain=false}={}){
  const verify=async()=>{assert.equal((await call('send-code')).status,200);const code=mails.at(-1).text.match(/\b\d{6}\b/)[0];assert.equal((await call('verify-code',{code})).status,200);return state();};
  const row=()=>f.DB.db.prepare('SELECT * FROM work_emission_cases WHERE id=?').get(accepted.data.proposal.caseId);
  const payload=async()=>{const r=row();return unseal(f.env,r.payload,'emission:MQ-TENANT:MQ-PAS:'+r.id);};
- return {...f,company,grant,call,state,act,verify,row,payload,mutations,mails,get cookie(){return cookie;}};
+ return {...f,platformCall:f.call,company,grant,call,state,act,verify,row,payload,mutations,mails,get cookie(){return cookie;}};
 }
 
 test('customer emission: bearer link alone does not disclose details or authorize insurance; one confirmed Mercantil order creates one real-provider policy',async t=>{
@@ -155,4 +155,17 @@ test('customer frontend saves partial steps, preserves Back, confirms email and 
  for(const key of ['firstName','surname','sex','cuil','street','number','holderProvince'])fill('extra.'+key,selfExtra[key]);for(const key of ['holder_document','holder_birth','holder_civil','holder_phone','holder_postal'])fill(key,selfData[key]);await click('details-next');await wait(()=>q('[data-key=vehicle_plate]'));assert.equal((await f.payload()).customerSelfService.detailsComplete,false);
  q('[data-action=back]').click();assert.equal(q('[data-key="holder_document"]').value,'11000003');await click('details-next');for(const key of ['vehicle_plate','vehicle_vin','vehicle_engine','vehicle_fuel'])fill(key,selfData[key]);for(const key of ['nationality','iibb','pep','obligated'])fill('extra.'+key,selfExtra[key]);q('[data-declarations]').checked=true;await click('save-full');await wait(()=>q('[data-key="extra.activityId"]'));fill('extra.activityId','1');await click('prepare-order');await wait(()=>q('[data-final-consent]'));
  await click('issue');assert.equal(f.mutations.length,0);assert.match(q('[role=alert]').textContent,/Confirmá la orden/);q('[data-final-consent]').checked=true;await click('issue');assert.equal(f.mutations.length,1);await wait(()=>q('[data-action=status]'));await click('status');assert.match(q('#solicitud').textContent,/Póliza confirmada por la compañía/);assert.equal(f.DB.db.prepare('SELECT count(*) n FROM work_policies').get().n,1);
+});
+
+test('editing a customer draft conserves the old attempt, refreshes the quote and invalidates the previous final order',async t=>{
+ const f=await selfFixture(t,'mercantil');await f.verify();await f.act('save',{data:selfData,extra:selfExtra,declarations:true});await f.call('catalogs');const ready=await f.call('prepare-order');assert.equal(ready.data.phase,'ready');const oldOrder=ready.data.order.hash;
+ const edit=await f.act('edit');assert.equal(edit.status,200,JSON.stringify(edit));assert.equal(edit.data.phase,'details');assert.equal((await f.payload()).mercantilProduction.attempts.length,1);
+ const revised={...selfData,holder_phone:'+541122222222'};assert.equal((await f.act('save',{data:revised,extra:selfExtra,declarations:true})).status,200);assert.equal((await f.call('catalogs')).status,200);const second=await f.call('prepare-order');assert.equal(second.status,200,JSON.stringify(second));assert.equal(second.data.phase,'ready',JSON.stringify(second));assert.notEqual(second.data.order.hash,oldOrder);assert.equal((await f.act('issue',{orderHash:oldOrder,confirmed:true,acceptedTerms:true})).status,409);assert.equal(f.mutations.length,0);
+ const r=f.row(),client=f.DB.db.prepare('SELECT * FROM work_clients WHERE id=?').get(r.client_id),value=await unseal(f.env,client.payload,'work:'+r.tenant_id+':'+r.owner_id+':clients:'+client.id);assert.equal(value.phone,revised.holder_phone);
+});
+
+test('PAS changes to the linked client stop self service; intake tokens cannot bypass the verified browser',async t=>{
+ const f=await selfFixture(t,'mercantil'),initial=await f.payload();assert.equal((await f.platformCall('/public/emission/prepare',{as:'',data:{id:f.row().id,token:initial.customerSelfService.intakeToken}})).status,403);
+ await f.verify();await f.act('save',{data:selfData,extra:selfExtra,declarations:true});await f.call('catalogs');const ready=await f.call('prepare-order');assert.equal(ready.data.phase,'ready');f.DB.db.prepare('UPDATE work_clients SET version=version+1 WHERE id=?').run(f.row().client_id);
+ const blocked=await f.act('issue',{orderHash:ready.data.order.hash,confirmed:true,acceptedTerms:true});assert.equal(blocked.status,409);assert.equal(blocked.data.error,'CUSTOMER_CLIENT');assert.equal(f.mutations.length,0);assert.equal((await f.call('prepare-order')).status,409);
 });
