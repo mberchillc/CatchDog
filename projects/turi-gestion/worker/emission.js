@@ -1,3 +1,4 @@
+import {customerBrowserVerified} from './customer-emission.js';
 import '../public/amounts.js';
 import {archiveActiveSQL,requireUnarchived} from './record-archive.js';
 import {opaque,digest,equal,seal,unseal,sealFile,unsealFile,NOW} from './security.js';
@@ -56,7 +57,7 @@ export async function emissionApi(req,env,u,companies,H){
  const full=async r=>{const {payload,response_payload,token_hash,response_hash,claim_token,...meta}=r,p=await decode(r);return {...meta,...p,...(p.zurichOperational?{zurichOperational:zurichEmissionView(p.zurichOperational)}:{}),response:response_payload?await unseal(env,response_payload,'response:'+isAAD(r)):null,files:await files(r),missing:dataFor(p.data||{},r.branch).missing};};
  async function publicCase(b){
   if(!IS_ID.test(b?.id||'')||typeof b.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(b.token))fail(403,'FORM_LINK','El enlace no está disponible. Pedí un enlace nuevo a tu productor.');
-  const r=await first(env,"SELECT c.* FROM work_emission_cases c JOIN pilot_users u ON u.id=c.owner_id AND u.tenant_id=c.tenant_id WHERE c.id=? AND c.token_hash=? AND c.token_expires_at>? AND c.token_revoked_at IS NULL AND u.disabled=0 AND "+archiveActiveSQL('emission','c'),b.id,digest(b.token),NOW());if(!r)fail(403,'FORM_LINK','El enlace venció o fue revocado. Pedí otro a tu productor.');return r;
+  const r=await first(env,"SELECT c.* FROM work_emission_cases c JOIN pilot_users u ON u.id=c.owner_id AND u.tenant_id=c.tenant_id WHERE c.id=? AND c.token_hash=? AND c.token_expires_at>? AND c.token_revoked_at IS NULL AND c.status<>'customer_denied' AND u.disabled=0 AND "+archiveActiveSQL('emission','c'),b.id,digest(b.token),NOW());if(!r)fail(403,'FORM_LINK','El enlace venció o fue revocado. Pedí otro a tu productor.');const privateCustomer=await decode(r);if(privateCustomer.customerSelfService?.enabled&&!customerBrowserVerified(req,privateCustomer))fail(403,'CUSTOMER_VERIFY','Confirmá el correo desde tu solicitud antes de acceder a sus datos o documentos.');return r;
  }
  const receipt=r=>({caseId:r.id,responseId:r.response_id,branch:r.branch,status:'received',returnUrl:new URL(req.url).origin+'/privado/#view=emission&case='+r.id+'&response='+r.response_id,message:'Tu información quedó recibida para revisión del productor. Todavía no se emitió cobertura ni se realizó un cobro.'});
  if(pub){
@@ -72,7 +73,7 @@ export async function emissionApi(req,env,u,companies,H){
    const priorFiles=verification?(await files(r)).filter(f=>selected.includes(f.id)).map(f=>({id:f.id,filename:f.filename,photoType:f.photoType,photoLabel:f.photoLabel,bytes:f.bytes})):[];
    const oldResponse=verification&&r.response_payload?await unseal(env,r.response_payload,'response:'+isAAD(r)):null;
    const changedFields=oldResponse?IS_SCHEMA.fields.filter(f=>(oldResponse.data?.[f.key]||'')!==(p.data?.[f.key]||'')).map(f=>({key:f.key,label:f.label})):[];
-   return json({id:r.id,branch:r.branch,producer:producer?.name||'Turi',company:companies.find(c=>c.id===r.company_id)?.name||'',schema:IS_SCHEMA,prefill,verification,priorFiles,changedFields,expiresAt:r.token_expires_at,maxFiles:20,maxFileBytes:IS_MAX_FILE});
+   return json({id:r.id,branch:r.branch,producer:producer?.name||'Turi',company:companies.find(c=>c.id===r.company_id)?.name||'',schema:IS_SCHEMA,prefill,verification,...(p.customerComparisonSnapshot?{selfService:true}:{}),priorFiles,changedFields,expiresAt:r.token_expires_at,maxFiles:20,maxFileBytes:IS_MAX_FILE});
   }
   if(action==='submit'){
    if(r.status==='insurer_pending')fail(409,'CASE_BUSY','Tu productor está realizando una operación con la compañía. Volvé a intentar en unos instantes.');
@@ -152,7 +153,7 @@ export async function emissionApi(req,env,u,companies,H){
  }
  if(action==='customer-review'||action==='reuse-customer-quote'){
   if(u.role!=='producer'||u.id!==r.owner_id||p.customerProposal?.reviewerId!==u.id)fail(403,'PRODUCER_ONLY','Esta revisión corresponde al Productor asignado.');
-  if(p.mercantilProduction?.subscription)fail(409,'SENT','La solicitud ya fue enviada a la aseguradora.');
+  if(p.mercantilProduction?.subscription||p.norteOperational?.request)fail(409,'SENT','La solicitud ya fue enviada a la aseguradora.');
   if(b.confirmed!==true)fail(400,'REVIEW','Confirmá la revisión de esta propuesta.');
   const next={...p};let status=r.status;
   if(action==='customer-review'){

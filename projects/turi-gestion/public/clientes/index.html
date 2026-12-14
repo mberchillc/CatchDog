@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es-AR" data-pdf-logo="/clientes/assets/img/logo-turi-plus.png">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TURI Plus · ¿Qué necesitás resolver hoy?</title>
+
+
+
+<link rel="stylesheet" href="assets/turi.css">
+<style>
+  body{background:var(--crema);color:var(--negro);min-height:100vh;display:flex;flex-direction:column}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:24px;padding:22px 80px 0 66px}
+  .top-izq{display:flex;gap:16px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:6px;height:44px;border:1px solid #CAC9F9;border-radius:999px;padding:0 21px;font-size:15px;text-decoration:none;color:var(--negro);white-space:nowrap;transition:background .15s}
+  .pill:hover{background:rgba(203,200,245,.35)}
+  .grupo{justify-self:end;display:flex;align-items:center;height:44px;border:1px solid #CAC9F9;border-radius:999px;padding:0 4px;gap:4px}
+  .grupo a{padding:8px 18px;border-radius:999px;font-size:15px;text-decoration:none;color:var(--negro);white-space:nowrap}
+  .grupo a:hover{background:rgba(203,200,245,.35)}
+  .marca{margin-top:5px;display:flex;flex-direction:column;align-items:center;gap:15px;text-decoration:none;color:var(--negro)}
+  .marca img{width:218px;height:auto}
+  .marca span{font-size:17px;color:#3A3A3A;white-space:nowrap}
+
+  main{flex:1;display:flex;flex-direction:column;align-items:center;padding:156px 38px 72px 24px;text-align:center}
+  h1.display{font-size:clamp(40px,4.45vw,64px);letter-spacing:-.05em;line-height:1.05;font-weight:400}
+  html.f-louize h1{letter-spacing:-.02em}
+  .sub{font-size:18px;color:#3A3A3A;margin:8px 0 0;line-height:1.4}
+
+  .buscar{position:relative;width:min(659px,100%);margin:47px auto 0}
+  .buscar-campo{display:flex;align-items:center;height:53px;background:#fff;border:1px solid #D8D1C6;border-radius:999px;padding:0 5px 0 24px;gap:10px}
+  .buscar-campo:focus-within{border-color:var(--negro)}
+  .buscar input{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:var(--negro);text-align:center;padding:0;height:100%}
+  .buscar input::placeholder{color:#757575}
+  .mic{width:39px;height:39px;border-radius:50%;border:0;background:var(--lavanda);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+  .mic.escuchando{animation:pulso 1.2s infinite}
+  @keyframes pulso{50%{box-shadow:0 0 0 10px rgba(203,200,245,.35)}}
+  .sugerencias{position:absolute;left:0;right:0;top:calc(100% + 8px);background:#fff;border-radius:20px;box-shadow:0 22px 48px rgba(35,35,35,.14);padding:8px;list-style:none;margin:0;text-align:left;z-index:5}
+  .sugerencias button{width:100%;border:0;background:transparent;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;cursor:pointer;font-size:15px;text-align:left}
+  .sugerencias button:hover,.sugerencias button.activo{background:var(--papel)}
+  .sug-ico{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .sug-meta{margin-left:auto;font-size:12px;color:#5E5A55}
+
+  .div{display:flex;align-items:center;gap:16px;width:min(820px,100%);margin:28px auto 0;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:#3A3A3A}
+  .div::before,.div::after{content:"";flex:1;height:1px;background:#CFC8BD}
+  .ramas{display:grid;grid-template-columns:repeat(2,320px);gap:15px;justify-content:center;margin-top:18px}
+  .rama{position:relative;display:block;height:250px;border-radius:24px;text-decoration:none;color:var(--negro);text-align:left;overflow:hidden;transition:transform .15s}
+  .rama:hover{transform:translateY(-3px)}
+  .rama-seg{background:var(--hoja)}
+  .rama-asi{background:#4BAFE1}
+  .rama small{position:absolute;left:31px;top:34px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#2E2E2E}
+  .flecha{position:absolute;right:29px;top:18px;width:46px;height:46px;border-radius:50%;background:var(--lavanda);display:flex;align-items:center;justify-content:center}
+  .rama h2{position:absolute;left:31px;font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;letter-spacing:-.03em;margin:0}
+  .rama-seg h2{top:126px}
+  .rama-asi h2{top:126px}
+  .rama p{position:absolute;left:31px;bottom:13px;margin:0;font-size:14px;color:#3A3A3A}
+  .rama img{position:absolute;height:auto;pointer-events:none}
+  .div-2{margin-top:28px}
+  .mauro{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:var(--lavanda);border-radius:999px;padding:3px 4px 3px 14px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;color:var(--negro)}
+
+  @media (max-width:1240px){
+    .top{padding-left:32px;padding-right:32px;gap:16px}
+    .pill{padding:0 16px;font-size:14px}
+    .grupo a{padding:8px 12px;font-size:14px}
+  }
+  @media (max-width:1060px){
+    .top{grid-template-columns:minmax(0,1fr);justify-items:center;gap:14px;padding:18px 16px 0}
+    .marca{order:-1;margin-top:0}
+    .top-izq{justify-content:center}
+    .grupo{justify-self:center}
+    main{padding-top:56px}
+  }
+  @media (max-width:860px){ .top-izq,.grupo{display:none!important} .top{display:flex!important;justify-content:space-between;align-items:center;gap:12px} .top .marca{align-items:flex-start;text-align:left;margin:0} .top .marca img{width:180px;height:auto} .top .marca span{font-size:13px} .menu-btn{background:#fff} }
+  @media (max-width:720px){
+    .top-izq{flex-wrap:wrap;justify-content:center}
+    .ramas{grid-template-columns:minmax(0,320px);width:100%}
+    .sub{font-size:16px}
+  }
+</style>
+<link rel="stylesheet" href="assets/cotizador.css?v=20261214">
+<script src="assets/cotizador.js?v=20261214"></script>
+<script src="/vendor/pdf-lib.min.js" defer></script><script src="/customer-proposal-pdf.js?v=20261214" defer></script>
+</head>
+<body>
+<header class="top">
+  <nav class="top-izq" aria-label="Gestiones">
+    <a class="pill" href="seguros.html#siniestros"><span class="dot dot-rojo"></span>Denunciar siniestro</a>
+    <a class="pill" href="seguros.html#cargar-datos">Cargar datos</a>
+  </nav>
+  <a class="marca" href="index.html"><img src="assets/img/logo-turi-plus.png" alt="TURI Plus"><span>Tus seguros y asistencias a tu manera</span></a>
+  <button type="button" class="menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-movil"><span></span><span></span><span></span></button>
+  <nav class="grupo" aria-label="Contacto y cotización">
+    <a href="seguros.html#contacto">Charlar con un asesor</a>
+    <a href="seguros.html#cotizador">Cotizar online</a>
+  </nav>
+</header>
+
+<main>
+  <h1 class="display">¿Qué necesitás resolver hoy?</h1>
+  <p class="sub">Podés comparar online y preparar tu solicitud, a tu ritmo. Y si preferís, una persona se ocupa por vos.</p>
+
+  <form class="buscar" role="search" id="buscar" autocomplete="off">
+    <label for="q" class="sr-only">Contanos qué estás necesitando</label>
+    <div class="buscar-campo">
+      <input id="q" name="q" type="search" placeholder="Contanos qué estás necesitando" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
+      <button type="button" class="mic" id="mic" aria-label="Dictar por voz">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#232323" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>
+      </button>
+    </div>
+    <ul class="sugerencias" id="sug" role="listbox" hidden></ul>
+  </form>
+
+  <p class="div">Elegí qué querés asegurar</p>
+  <div class="ramas">
+    <a class="rama rama-seg" href="seguros.html">
+      <small>Contratar/Consultar</small>
+      <span class="flecha" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#232323" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <img src="assets/img/landing-casas.png" alt="" style="left:231px;top:61px;width:58px">
+      <img src="assets/img/landing-auto.png" alt="" style="left:187px;top:108px;width:96px">
+      <h2>Seguros</h2>
+      <p>Personales, comerciales y más</p>
+    </a>
+    <a class="rama rama-asi" href="asistencias.html">
+      <small>Contratar/Consultar</small>
+      <span class="flecha" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#232323" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <img src="assets/img/landing-viajero.png" alt="" style="left:185px;top:66px;width:105px">
+      <h2>Asistencias<br>al viajero</h2>
+      <p>Personales, grupales o deportivas.</p>
+    </a>
+  </div>
+
+  <p class="div div-2">¿Querés que te orientemos?</p>
+  <a class="mauro" href="https://wa.me/541173036399" target="_blank" rel="noopener">Conversá con Mauro
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#232323" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/></svg>
+  </a>
+</main>
+
+<script src="assets/seguros-data.js"></script>
+<script src="assets/index-page-1.js"></script>
+
+
+<div class="menu-movil" id="menu-movil" hidden role="dialog" aria-label="Menú">
+  <div class="menu-movil-top"><img src="assets/img/logo-turi-plus.png" alt="TURI Plus"><button type="button" class="menu-cerrar" aria-label="Cerrar menú">×</button></div>
+  <nav aria-label="Principal"><a href="seguros.html">Seguros</a><a href="asistencias.html">Asistencias</a><a href="seguros.html#como">Cómo funciona</a><a href="seguros.html#contacto">Contacto</a></nav>
+  <div class="menu-gestiones"><a href="seguros.html#cargar-datos">Cargar datos</a><a href="seguros.html#siniestros"><span class="dot dot-rojo"></span>Denunciar un siniestro</a></div>
+  <div class="menu-ctas"><a class="btn btn-tinta" href="seguros.html#cotizador">Cotizar online</a><a class="btn btn-lavanda" href="seguros.html#contacto">Charlar con un asesor</a></div>
+</div>
+<script src="assets/menu.js"></script>
+<script src="assets/formularios.js?v=20261214"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import { atmDevelopmentApi } from './atm-development.js';
 import { companySetupApi } from './company-setup.js';
 import { assistantsApi } from './assistants.js';
 import { masturiApi } from './masturi.js';
+import {customerEmissionApi} from './customer-emission.js';
 const COOKIE='__Host-turi_session';
 const RESET_COOKIE='__Host-turi_reset';
 const ADMIN_RESET_COOKIE='__Host-turi_admin_reset';
@@ -74,6 +75,7 @@ export async function api(req,env,companies){
  if(!['GET','POST','DELETE'].includes(req.method))fail(405,'METHOD','Operación no disponible.');
  if(req.method!=='GET'&&req.headers.get('origin')!==new URL(req.url).origin)fail(403,'ORIGIN','Abrí el formulario desde Turi Gestión.');
  const ip=req.headers.get('cf-connecting-ip')||'unknown';
+ if(path.startsWith('/api/pilot/public/customer-emission/'))return customerEmissionApi(req,env,{json,fail,stmt,first,all,run,audit,body,rate});
 
  if(path.startsWith('/api/pilot/supervision/'))return supervisionApi(req,env,companies);
 

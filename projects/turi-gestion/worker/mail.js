@@ -1,4 +1,16 @@
 export const mailReady=env=>!!env.RESEND_API_KEY&&!!env.TURI_MAIL_FROM;
+export async function deliverCustomerCode(env,{email,code,id,url}){
+ if(!mailReady(env)||!/^\d{6}$/.test(code)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('CUSTOMER_MAIL');
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'customer-code-'+id},body:JSON.stringify({from:env.TURI_MAIL_FROM,to:[email],subject:'Turi · Confirmá el correo de tu solicitud',text:'Tu código para continuar tu solicitud de seguro es: '+code+'\n\nVence en 10 minutos. Ingresalo únicamente en la solicitud que abriste en Turi. Este código confirma tu correo; no contrata un seguro ni acredita cobertura. Si no lo pediste, ignorá este mensaje.'+(url?'\n\nTu solicitud personal: '+url:'')}),signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error('CUSTOMER_MAIL');
+}
+export async function deliverCustomerActivity(env,{email,caseId,id,kind}){
+ if(!mailReady(env)||!['requested','handoff','producer_requested'].includes(kind)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('CUSTOMER_MAIL');
+ const producer=kind!=='requested',link=new URL(producer?'/privado/':'/clientes/',env.TURI_PUBLIC_URL||'https://turi-gestion-dev.pages.dev');
+ if(producer)link.hash='view=emission&case='+encodeURIComponent(caseId);
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'customer-activity-'+id},body:JSON.stringify({from:env.TURI_MAIL_FROM,to:[email],subject:kind==='handoff'?'Solicitud web para continuar personalmente':kind==='producer_requested'?'Autogestión web · Orden enviada a la aseguradora':'Turi · Orden de seguro recibida por la compañía',text:(kind==='handoff'?'Un cliente pidió continuar su solicitud con un asesor. Revisá el trámite desde tu perfil.':kind==='producer_requested'?'El cliente confirmó una orden de emisión desde la web y la compañía recibió el envío. No se registró una aprobación tuya: el expediente identifica el consentimiento del cliente. El estado de emisión y la documentación se consultan con la aseguradora.':'La compañía recibió tu orden. Esto no confirma todavía la emisión, el pago ni la cobertura: consultá el estado desde la página de tu solicitud que dejaste abierta.')+'\n\nReferencia: '+caseId+'\n'+link.href}),signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error('CUSTOMER_MAIL');
+}
 export async function deliverCustomerReview(env,{email,id,caseId,express=false}){
  if(!mailReady(env)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[A-Za-z0-9_-]{10,80}$/.test(caseId))throw Error('MAIL_NOT_CONFIGURED');
  const link=new URL('/privado/',env.TURI_PUBLIC_URL||'https://turi-gestion-dev.pages.dev');link.hash='view=emission&case='+encodeURIComponent(caseId);

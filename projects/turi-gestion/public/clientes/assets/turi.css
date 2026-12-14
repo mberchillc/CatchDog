@@ -1,0 +1,73 @@
+/* TURI Plus · estilos compartidos */
+@font-face{font-family:"Louize Display";src:url(fonts/LouizeDisplay-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Louize Display";src:url(fonts/LouizeDisplay-Italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Louize Display";src:url(fonts/LouizeDisplay-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Louize";src:url(fonts/Louize-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Louize";src:url(fonts/Louize-Italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Louize";src:url(fonts/Louize-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+
+@font-face{font-family:"Tiempos Headline";src:url(fonts/TiemposHeadline-Light.woff2) format("woff2");font-weight:300;font-style:normal;font-display:swap}
+@font-face{font-family:"Tiempos Headline";src:url(fonts/TiemposHeadline-LightItalic.woff2) format("woff2");font-weight:300;font-style:italic;font-display:swap}
+@font-face{font-family:"Tiempos Headline";src:url(fonts/TiemposHeadline-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Tiempos Headline";src:url(fonts/TiemposHeadline-RegularItalic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+
+:root{
+  --crema:#EFEBE5; --papel:#F1EEE9; --tinta:#0E3B2B; --tinta-2:#3E5C51; --negro:#232323;
+  --hoja:#11B67A; --menta:#D6F2E2; --menta-2:#B4E6CB; --lavanda:#CBC8F5; --lavanda-2:#E4E2FA;
+  --celeste:#6AADDF; --arena:#E6D9C6; --rojo:#EA0029; --linea:#D6D1C8;
+  /* Serif activa: Tiempos Headline. Para volver a Louize, usar la clase .f-louize en <html> (o el selector de abajo a la izquierda) */
+  --display:"Tiempos Headline",Georgia,serif; --display-w:300; --display-ls:-.025em;
+  --serif:"Tiempos Headline",Georgia,serif; --serif-w:400;
+  --sans:"Graphik",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --radio:24px;
+}
+html.f-louize{--display:"Louize Display","Louize",Georgia,serif;--display-w:400;--display-ls:-.015em;--serif:"Louize",Georgia,serif;--serif-w:400}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);color:var(--tinta);background:var(--papel);-webkit-font-smoothing:antialiased;font-feature-settings:"lnum" 1}
+img{max-width:100%;display:block}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hoja);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* tipografía */
+.display{font-family:var(--display);font-weight:var(--display-w);letter-spacing:var(--display-ls);line-height:1.02;margin:0}
+.display em,.serif em{font-style:italic}
+.serif{font-family:var(--serif);font-weight:400;margin:0}
+.eyebrow{margin:0 0 18px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.lead{font-size:18px;line-height:1.5;margin:0}
+
+/* botones */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:999px;padding:15px 24px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn-tinta{background:var(--tinta);color:#fff}
+.btn-blanco{background:#fff;color:var(--tinta)}
+.btn-lavanda{background:var(--lavanda);color:var(--tinta);font-weight:500}
+.btn-lavanda strong{font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.dot-rojo{background:var(--rojo)}
+.dot-hoja{background:var(--hoja)}
+.dot-lavanda{background:#8F89E8}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:5px 10px;line-height:1.2}
+
+/* selector de tipografía para revisar (sacar al publicar) */
+.tipo-toggle{position:fixed;left:16px;bottom:16px;z-index:50;display:flex;gap:4px;background:#fff;border-radius:999px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.15);font-size:13px}
+.tipo-toggle button{border:0;background:transparent;border-radius:999px;padding:8px 14px;cursor:pointer}
+.tipo-toggle button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+
+/* Menú de celular (3 rayitas) */
+.menu-btn{display:none;width:44px;height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.9);cursor:pointer;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;flex:0 0 auto}
+.menu-btn span{display:block;width:18px;height:2px;border-radius:2px;background:var(--tinta)}
+.menu-movil{position:fixed;inset:0;z-index:50;background:var(--crema);display:flex;flex-direction:column;padding:20px 24px 32px;overflow:auto}
+.menu-movil[hidden]{display:none}
+.menu-movil-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+.menu-movil-top img{height:28px;width:auto}
+.menu-cerrar{width:44px;height:44px;border:0;border-radius:999px;background:#fff;font-size:22px;line-height:1;cursor:pointer;color:var(--tinta)}
+.menu-movil nav{display:flex;flex-direction:column}
+.menu-movil nav a{font-family:var(--display);font-weight:var(--display-w);font-size:30px;line-height:1.2;text-decoration:none;padding:12px 0;border-bottom:1px solid #D8D1C6}
+.menu-movil .menu-gestiones{margin-top:28px;display:flex;flex-direction:column;gap:14px;font-size:16px}
+.menu-movil .menu-gestiones a{display:inline-flex;align-items:center;gap:8px}
+.menu-movil .menu-ctas{margin-top:auto;padding-top:32px;display:flex;flex-direction:column;gap:10px}
+.menu-movil .menu-ctas .btn{justify-content:center}
+@media (max-width:860px){ .menu-btn{display:inline-flex} }

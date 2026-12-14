@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="es-AR" data-pdf-logo="/clientes/assets/img/logo-turi-plus.png">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguro de moto · TURI Plus</title>
+
+
+
+<link rel="stylesheet" href="assets/turi.css">
+<style>
+  .pagina{max-width:1440px;margin:0 auto;background:var(--papel)}
+  .wrap{padding-left:64px;padding-right:64px}
+  section{scroll-margin-top:24px}
+  .sec{padding-top:120px}
+  .h2{font-size:clamp(40px,4.4vw,64px)}
+
+  /* HERO */
+  .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:820px}
+  .hero-izq{background:var(--hoja);padding:40px 56px 36px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto}
+  .hero-top{display:flex;justify-content:space-between;align-items:flex-start}
+  .hero-top img{height:32px;width:auto}
+  .lema{font-size:12px;line-height:1.3;text-align:right}
+  .hero-txt{align-self:start;margin-top:200px;display:flex;flex-direction:column;gap:56px}
+  .hero h1{font-size:clamp(56px,7vw,100px);line-height:.95;letter-spacing:-.02em}
+  .hero-baj{display:flex;flex-direction:column;gap:16px;max-width:470px}
+  .hero-baj p{margin:0}
+  .hero-baj .lead{font-size:24px;line-height:1.35}
+  .hero-baj small{font-size:14px;line-height:1.45}
+  .hero-dato{margin:0;font-size:13px;letter-spacing:.04em}
+  .hero-der{background:var(--menta);padding:36px 64px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;position:relative;overflow:hidden}
+  .hero-nav{display:flex;justify-content:flex-end;gap:22px;font-size:14px;position:relative;z-index:1}
+  .hero-nav a{text-decoration:none}
+  .hero-nav a[aria-current]{font-weight:600}
+  .hero-cot{position:relative;z-index:3;padding-top:154px;align-self:start;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+  .hero-links{position:relative;z-index:5;display:flex;gap:22px;font-size:14px;flex-wrap:wrap}
+  .hero-links a{display:inline-flex;align-items:center;gap:6px;background:var(--menta);padding:2px 6px;margin:-2px -6px;border-radius:6px}
+  .mano{position:absolute;right:0;bottom:20px;width:241px;z-index:4;pointer-events:none;transition:top .3s ease}
+
+  /* COTIZADOR */
+  .cot{background:#fff;border-radius:28px;padding:18px 24px;width:100%;display:flex;flex-direction:column;gap:9px;box-shadow:0 18px 40px rgba(14,59,43,.12)}
+  .cot-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px}
+  .cot-head b{letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+  .cot-head span{color:var(--tinta-2)}
+  .cot h2{font-size:50px;line-height:1}
+  .pasos{display:flex;align-items:center;gap:10px}
+  .pasos i{height:5px;flex:1;border-radius:4px;background:#D6E4DC}
+  .pasos i:first-child{background:var(--tinta)}
+  .pasos span{font-size:12px;color:var(--tinta-2);white-space:nowrap}
+  .cot label{font-size:16px;font-weight:600;margin-top:2px}
+  .combo{position:relative}
+  .combo-campo{display:flex;align-items:center;gap:10px;border-radius:14px;padding:0 6px 0 14px;background:#F6F3EE;border:2px solid transparent}
+  .combo-campo.on{background:#fff;border-color:var(--tinta)}
+  .combo input{font:inherit;font-size:16px;color:var(--tinta);flex:1;min-width:0;border:0;outline:none;background:transparent;padding:14px 0}
+  .combo-tog{width:38px;height:38px;border:0;border-radius:10px;background:transparent;cursor:pointer;font-size:16px;transition:transform .2s}
+  .combo-tog[aria-expanded="true"]{transform:rotate(180deg)}
+  .lista{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:6;margin:0;padding:6px;list-style:none;background:#fff;border-radius:16px;max-height:300px;overflow:auto;box-shadow:0 22px 48px rgba(14,59,43,.2)}
+  .lista .grupo{padding:8px 12px 4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--tinta-2);display:flex;align-items:center;gap:8px}
+  .lista button{width:100%;border:0;background:transparent;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;cursor:pointer;font-size:15px;text-align:left}
+  .lista button:hover,.lista button.activo{background:#EEF7F1}
+  .lista .ico{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .lista .vacio{padding:14px 12px;font-size:14px;color:var(--tinta-2)}
+  .rapidos{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;font-size:12.5px;color:var(--tinta-2);overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:24px}
+  .rapidos::-webkit-scrollbar{display:none}
+  .rapidos>*{flex:0 0 auto;white-space:nowrap}
+  .rapidos button{font-size:13px;cursor:pointer;border-radius:999px;padding:7px 12px;display:inline-flex;align-items:center;gap:6px;background:#F6F3EE;border:1.5px solid transparent;color:var(--tinta)}
+  .rapidos button:hover{border-color:var(--menta-2)}
+  .promo{width:100%;border:1.5px solid transparent;cursor:pointer;text-align:left;background:var(--papel);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:14px;transition:border-color .15s}
+  .promo:hover{border-color:var(--tinta)}
+  .promo-ir{width:38px;height:38px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+  .promo img{width:72px;height:56px;object-fit:contain;flex:0 0 auto}
+  .promo-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .promo-tag{align-self:flex-start;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;background:var(--hoja);border-radius:999px;padding:4px 10px}
+  .promo-tit{font-family:var(--display);font-size:22px;line-height:1.1}
+  .promo-sub{font-size:12.5px;color:var(--tinta-2)}
+    .cot-cta{border:0;background:transparent;padding:2px 0;width:100%;text-align:left;font-size:12.5px;font-weight:400;color:var(--tinta-2);cursor:default}
+  .cot-cta.listo{border-radius:14px;padding:14px;text-align:center;font-size:16px;font-weight:600;background:var(--tinta);color:#fff;cursor:pointer}
+  .cot-nota{font-size:12.5px;color:var(--tinta-2);text-align:center;margin:-2px 0 0}
+
+  /* FRANJA */
+  .franja{padding-top:40px;padding-bottom:40px;display:flex;flex-direction:column;gap:28px;border-bottom:1px solid var(--linea)}
+  .logos{display:flex;align-items:center;gap:36px}
+  .logos-tit{flex:0 0 auto;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+  .marquesina{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .pista{display:flex;width:max-content;animation:desliza 60s linear infinite}
+  .pista .dup{display:flex}
+  .marquesina:hover .pista{animation-play-state:paused}
+  .logos .lg{display:block;width:auto;padding:0 30px;flex:0 0 auto;opacity:.85} .pista,.pista .dup{align-items:center} .pista .dup{display:flex}
+  @keyframes desliza{to{transform:translateX(-50%)}}
+  @media (prefers-reduced-motion:reduce){.pista{animation:none}.marquesina{overflow-x:auto}}
+  .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .cifra{display:flex;align-items:last baseline;gap:14px}
+  .cifra b{font-family:var(--display);font-weight:400;font-size:48px;line-height:1;color:var(--hoja)}
+  .cifra span{font-size:15px;line-height:1.4;max-width:15.5em}
+
+  /* TARJETAS GENERALES */
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .tarjeta{position:relative;background:#fff;border-radius:var(--radio);padding:176px 32px 32px;display:flex;flex-direction:column;gap:14px;min-height:300px}
+  .tarjeta img{position:absolute;height:auto}
+  .tarjeta h3{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.05;margin:0}
+  .tarjeta p{margin:0;font-size:16px;line-height:1.5}
+  .cierre-linea{margin:40px 0 0;font-family:var(--display);font-size:28px;line-height:1.3;max-width:820px}
+
+  /* CAMINOS */
+  .caminos{margin-top:52px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .camino{position:relative;overflow:hidden;border-radius:var(--radio);padding:40px;display:flex;flex-direction:column;gap:16px}
+  .camino-1{background:var(--menta)}
+  .camino-2{background:var(--lavanda)}
+  .camino-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+  .camino-top span{font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .camino-top{min-height:120px}
+  .camino-top span{max-width:300px}
+  .ilu-c{position:absolute;height:auto;pointer-events:none}
+  .camino h3{font-family:var(--display);font-weight:400;font-size:40px;line-height:1;margin:0}
+  .camino p{margin:0;font-size:16px;line-height:1.6}
+  .camino ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:0;font-size:16px;line-height:1.35}
+  .camino li{padding:13px 0;border-top:1px solid var(--tinta)}
+  .camino .btn{align-self:flex-start;margin-top:6px}
+
+  /* MOSAICO */
+  .mos-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:36px}
+  .mos-head p{margin:0;max-width:400px;font-size:16px;line-height:1.5}
+  .mosaico{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .area{position:relative;overflow:hidden;text-decoration:none;border-radius:var(--radio);padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:268px;transition:transform .15s}
+  .area:hover{transform:translateY(-2px)}
+  .area-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .area-top{min-height:80px}
+  .area-top .chip{position:relative;z-index:1}
+  .ilu-a{position:absolute;height:auto;pointer-events:none;width:min(var(--w,100%),40%)}
+    .area{container-type:inline-size}
+  .area-top .chip{white-space:nowrap}
+  .chip .corta{display:none}
+
+  @container (max-width:220px){ .ilu-a{width:min(var(--w,100%),34%)} }
+  @container (max-width:290px){ .chip .larga{display:none} .chip .corta{display:inline} }
+  @container (max-width:540px){ .area-grande .chip .larga{display:none} .area-grande .chip .corta{display:inline} }
+
+  .area h3{font-family:var(--display);font-weight:400;font-size:clamp(19px,1.8vw,26px);line-height:1.1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .area p{margin:8px 0 0;font-size:clamp(11.5px,0.95vw,13px);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .area>div:last-child{min-width:0}
+  .area-grande{grid-column:span 2;grid-row:span 2}
+  .area-grande .area-top{min-height:260px}
+  .area-grande h3{font-size:48px}
+  .area-grande p{font-size:15px}
+  .m{background:var(--menta)} .b{background:#fff}
+  .area-punteada{background:var(--papel);border:1.5px dashed var(--tinta)}
+  .chip-auto{background:rgba(255,255,255,.8)} .b .chip-auto{background:var(--menta)}
+  .chip-ases{background:var(--lavanda-2)}
+  .banda{grid-column:span 3;background:var(--hoja);border-radius:var(--radio);padding:32px 40px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
+  .banda p{margin:0;font-family:var(--display);font-size:36px;line-height:1.1;max-width:620px}
+  .viajero{position:relative;overflow:hidden;margin-top:16px;background:linear-gradient(125deg,#A9DCF3 0%,#C4E9E0 55%,#A6E3C0 100%);border-radius:var(--radio);padding:24px 28px;display:flex;align-items:center;gap:32px;min-height:166px}
+  .ilu-v{position:absolute;left:44%;top:0;width:158px;height:auto;pointer-events:none}
+  .viajero div{flex:0 1 520px;display:flex;flex-direction:column;gap:6px}
+  .viajero .btn{margin-left:auto}
+  .viajero small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+  .viajero p{margin:0;font-family:var(--display);font-size:34px;line-height:1.1}
+
+  /* PASOS */
+  .pasos3{margin:44px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+  .pasos3 li{border-top:2px solid var(--tinta);padding-top:22px;display:flex;flex-direction:column;gap:10px}
+  .pasos3 b{font-family:var(--display);font-weight:400;font-size:60px;line-height:1;color:var(--hoja)}
+  .pasos3 h3{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+  .pasos3 p{margin:0;font-size:15px;line-height:1.5}
+  .compromiso{margin-top:65px;background:var(--menta);border-radius:var(--radio);padding:42px 40px 43px;display:flex;flex-direction:column;gap:24px}
+  .compromiso .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+  .compromiso h3{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.1;margin:0 0 8px}
+  .compromiso p{margin:0;font-size:15px;line-height:1.5}
+  .acciones{margin-top:32px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+
+  /* GANÁS */
+  .ganas{margin-top:124px;background:var(--hoja);padding:98px 64px 100px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+  .ganas>div:first-child{grid-column:span 3;margin-bottom:24px}
+  .ganas .item{border-top:1px solid var(--tinta);padding-top:22px}
+  .ganas .item b{display:block;font-family:var(--display);font-weight:400;font-size:44px}
+  .ganas .item span{display:block;margin-top:10px;font-size:16px;line-height:1.5}
+  .ganas>p{grid-column:span 3;margin:24px 0 0;font-family:var(--display);font-style:italic;font-size:30px}
+
+  /* SINIESTROS */
+  .siniestros{display:grid;grid-template-columns:1fr 1fr;min-height:560px}
+  .siniestros>div:first-child{background:#fff;overflow:hidden}
+  .siniestros>div:first-child img{width:100%;height:100%;object-fit:cover}
+  .siniestros>div:last-child{background:var(--menta);padding:88px 64px;display:flex;flex-direction:column;gap:22px;justify-content:center}
+  .siniestros p.lead{max-width:520px}
+
+  /* TESTIMONIOS */
+  .testimonio{margin:0;background:#fff;border-radius:var(--radio);padding:35px 32px;display:flex;flex-direction:column;gap:20px}
+  .comillas{font-family:var(--display);font-size:72px;line-height:.6;color:var(--hoja)}
+  .testimonio blockquote{margin:0;font-family:var(--display);font-size:24px;line-height:1.3}
+  .testimonio figcaption{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+  .ph{background:rgba(14,59,43,.07);border-radius:6px;padding:0 6px}
+
+  /* GUÍAS */
+  .guias{margin:120px 64px 0;background:var(--arena);border-radius:28px;padding:68px 64px;display:grid;grid-template-columns:1fr 1.3fr;gap:48px;align-items:start}
+  .guias form{display:flex;gap:10px;margin-top:6px}
+  .guias input{font:inherit;font-size:16px;flex:1;min-width:0;border:0;border-radius:999px;padding:15px 20px;background:#fff;color:var(--tinta)}
+  .guias .ok{font-size:15px;margin:0}
+  .guia{text-decoration:none;background:var(--papel);border-radius:18px;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}
+  .guia span span{display:block;font-size:14px;color:var(--tinta-2);margin-top:4px}
+  .guia b{font-family:var(--display);font-weight:400;font-size:24px;line-height:1.15}
+
+  /* FAQ */
+  .faq{display:grid;grid-template-columns:1fr 1fr;gap:64px}
+  details{border-top:1px solid var(--tinta);padding:22px 0}
+  details:last-child{border-bottom:1px solid var(--tinta)}
+  summary{font-family:var(--display);font-size:24px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-family:var(--sans);font-size:22px;transition:transform .2s}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p{margin:12px 0 0;font-size:15px;line-height:1.55}
+
+  /* CIERRE + FOOTER */
+  .cierre{margin-top:120px;display:grid;grid-template-columns:1fr 1fr;min-height:520px}
+  .cierre>div:first-child{background:var(--hoja);padding:88px 64px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+  .cierre>div:last-child{background:var(--menta);padding:72px 64px;display:flex;flex-direction:column;gap:16px;justify-content:center;align-items:flex-start}
+  .cierre .cot{max-width:560px} .cierre .cot-tit{margin:0;font-size:48px;line-height:1;font-weight:var(--display-w)}
+  .cierre-links{margin-top:12px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+  .cierre-links a{display:inline-flex;align-items:center;gap:8px}
+  footer{padding:56px 64px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px;font-size:14px;line-height:1.8}
+  footer ul{list-style:none;margin:0;padding:0}
+  footer a{text-decoration:none} footer a:hover{text-decoration:underline}
+  .legal{grid-column:1/-1;margin:0;padding-top:24px;border-top:1px solid var(--linea);font-size:12px;color:var(--tinta-2)}
+
+
+
+  /* Cotizador · paso 2 y 3 para auto y moto */
+  .pasos i.on{background:var(--tinta)}
+  .cot.en-veh>label,.cot.en-veh .combo,.cot.en-veh .rapidos,.cot.en-veh .promo,.cot.en-veh .cot-nota{display:none}
+  .cot-titrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .paso-txt{font-size:12px;color:var(--tinta-2);white-space:nowrap}
+  .veh{display:flex;flex-direction:column;gap:10px}
+  .veh-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .veh-volver{background:none;border:0;padding:0;font:inherit;font-size:13px;color:var(--tinta-2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .veh-resumen{display:flex;flex-wrap:wrap;gap:6px}
+  .veh-resumen button{font:inherit;font-size:13px;border:0;border-radius:999px;padding:6px 12px;background:var(--menta);color:var(--tinta);cursor:pointer}
+  .veh-resumen button::after{content:" ✎";opacity:.55}
+  .veh-preg{font-size:16px;font-weight:600;margin:2px 0 0}
+  .veh-buscar{font:inherit;font-size:15px;border:0;border-radius:14px;padding:13px 16px;background:#F6F3EE;color:var(--tinta);outline:none}
+  .veh-buscar:focus{box-shadow:0 0 0 1.5px var(--tinta) inset;background:#fff}
+  .veh-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:232px;overflow:auto;padding:2px}
+  .veh-ops.anios{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .veh-ops.lista1{grid-template-columns:minmax(0,1fr)}
+  .veh-ops button{font:inherit;font-size:14px;text-align:left;border:1.5px solid transparent;border-radius:12px;padding:11px 12px;background:#F6F3EE;color:var(--tinta);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .veh-ops.anios button{text-align:center;padding:10px 4px}
+  .veh-ops button:hover,.veh-ops button:focus-visible{border-color:var(--hoja);outline:none;background:#fff}
+  .veh-vacio{font-size:14px;color:var(--tinta-2);margin:0}
+  .veh-campo,.cot label.veh-campo{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:400;margin:0}
+  .veh-campo input{font:inherit;font-size:15px;border:0;border-radius:14px;padding:13px 16px;background:#F6F3EE;color:var(--tinta);outline:none}
+  .veh-campo input:focus{box-shadow:0 0 0 1.5px var(--tinta) inset;background:#fff}
+  .veh-si{display:flex;gap:8px}
+  .veh-si button{font:inherit;font-size:14px;flex:1;border:1.5px solid transparent;border-radius:12px;padding:11px;background:#F6F3EE;color:var(--tinta);cursor:pointer}
+  .veh-si button[aria-pressed=true]{border-color:var(--tinta);background:#fff;font-weight:600}
+  .veh-mas{font-size:13px;font-weight:600;text-underline-offset:3px;align-self:flex-start}
+  .veh-mas[hidden]{display:none}
+  .veh-fin{margin:0;font-size:15px;line-height:1.5;background:var(--menta);border-radius:14px;padding:16px}
+  /* ESCALA tipográfica: tamaños del diseño a 1440 px, que se achican proporcionalmente en pantallas más chicas */
+  .h2{font-size:clamp(34px,4.167vw,60px)}
+  .hero h1{font-size:clamp(52px,6.389vw,92px)}
+  .hero-baj .lead{font-size:clamp(18px,1.528vw,22px)}
+  .lead{font-size:17px}
+  .tarjeta h3,.camino h3,.area h3,.pasos3 h3,.compromiso h3,.ganas .item b,summary,.testimonio blockquote,.guia b,.banda p,.viajero p,.cierre-linea,.promo-tit,.cot h2{font-weight:var(--display-w)}
+  .tarjeta h3{font-size:clamp(22px,2.083vw,30px)} .tarjeta p{font-size:14px}
+  .cierre-linea{font-size:clamp(19px,1.875vw,27px)}
+  .camino h3{font-size:clamp(27px,2.569vw,37px)} .camino p,.camino ul{font-size:14px}
+  .area h3{font-size:clamp(18px,1.6vw,24px)} .area-grande h3{font-size:clamp(32px,3.125vw,45px)} .area-grande p{font-size:14px}
+  .banda p{font-size:clamp(24px,2.292vw,33px)} .viajero p{font-size:clamp(22px,2.153vw,31px)}
+  .pasos3 b{font-size:clamp(40px,3.889vw,56px)} .pasos3 h3{font-size:clamp(20px,1.944vw,28px)} .pasos3 p{font-size:14px}
+  .compromiso h3{font-size:clamp(17px,1.667vw,24px)} .compromiso p{font-size:14px}
+  .ganas .item b{font-size:clamp(30px,2.847vw,41px)} .ganas .item span{font-size:14px} .ganas>p{font-size:clamp(20px,1.944vw,28px)}
+  .testimonio blockquote{font-size:clamp(16px,1.528vw,22px)}
+  summary{font-size:clamp(16px,1.528vw,22px)} details p{font-size:14px}
+  .guia b{font-size:clamp(16px,1.528vw,22px)}
+  .cifra b{font-size:46px} .cifra span{font-size:14px}
+  .cot h2{font-size:clamp(35px,3.333vw,48px)} .promo-tit{font-size:21px}
+  html.f-louize .tarjeta h3,html.f-louize .camino h3{letter-spacing:0}
+
+    #t-guias{font-size:clamp(38px,4vw,56px);max-width:400px} #t-cierre{font-size:clamp(44px,4.6vw,66px)}
+  /* De 1008 a 1440 px la página es una reducción exacta del diseño (zoom por JS): tamaños fijos de 1440 */
+  @media (min-width:1008px){
+  .h2{font-size:60px;line-height:1.18;margin-top:-5px;margin-bottom:-5px}
+  .hero h1{font-size:92px}
+  .hero-baj .lead{font-size:22px}
+  .lead{font-size:17px}
+  .tarjeta h3{font-size:30px} .tarjeta p{font-size:14px}
+  .cierre-linea{font-size:27px}
+  .camino h3{font-size:37px} .camino p,.camino ul{font-size:14px}
+  .area h3{font-size:24px} .area-grande h3{font-size:45px} .area-grande p{font-size:14px}
+  .banda p{font-size:33px} .viajero p{font-size:31px}
+  .pasos3 b{font-size:56px} .pasos3 h3{font-size:28px} .pasos3 p{font-size:14px}
+  .compromiso h3{font-size:24px} .compromiso p{font-size:14px}
+  .ganas .item b{font-size:41px} .ganas .item span{font-size:14px} .ganas>p{font-size:28px}
+  .testimonio blockquote{font-size:22px}
+  summary{font-size:22px} details p{font-size:14px}
+  .guia b{font-size:22px}
+  .cifra b{font-size:46px} .cifra span{font-size:14px}
+  .cot h2{font-size:48px} .promo-tit{font-size:21px}
+  .area p{font-size:13px} #t-guias{font-size:56px} #t-cierre{font-size:66px}
+  }
+/* RESPONSIVE */
+  @media (max-width:1007px){
+    .ilu-c{transform:scale(.8);transform-origin:top right}
+    .area-grande .ilu-a{transform:scale(.8);transform-origin:top right}
+    .ilu-v{left:auto;right:30%}
+  }
+  @media (max-width:1007px){
+    .ilu-v{right:190px;width:130px}
+    .viajero div{flex-basis:440px}
+    .wrap{padding-left:32px;padding-right:32px}
+    .hero-izq,.hero-der{padding-left:32px;padding-right:32px}
+    .mosaico{grid-template-columns:repeat(2,1fr)}
+    .banda{grid-column:span 2}
+    .compromiso .grid4{grid-template-columns:repeat(2,1fr)}
+    .guias{margin-left:32px;margin-right:32px;padding:40px}
+  }
+  @media (max-width:860px){
+    .ilu-c,.ilu-a,.ilu-v{position:static;align-self:flex-end;max-width:60%;margin-top:-8px}
+    .tarjeta{padding-top:32px}
+    .tarjeta img{position:static;align-self:flex-end;max-width:50%}
+    .camino-top{min-height:0;flex-wrap:wrap}
+    .area-top,.area-grande .area-top{min-height:0;flex-wrap:wrap}
+    .viajero div{flex:1 1 100%}
+    .viajero .btn{margin-left:0}
+    .hero,.caminos,.siniestros,.faq,.cierre,.guias{grid-template-columns:minmax(0,1fr)}
+    .hero-nav{justify-content:flex-start;flex-wrap:wrap;gap:16px}
+    .camino{padding:28px 24px}
+    .camino-top img{height:80px}
+    .btn-lavanda{flex-wrap:wrap;justify-content:flex-start;text-align:left}
+    .hero{min-height:0}
+    .hero-txt{margin-top:56px;gap:28px}
+    .hero-der{padding-top:20px}
+    .hero-cot{padding-top:24px}
+    .mano{display:none}
+    .grid3,.cifras,.pasos3{grid-template-columns:1fr}
+    .ganas{grid-template-columns:1fr;padding:64px 24px}
+    .ganas>div:first-child,.ganas>p{grid-column:auto}
+    .mos-head{flex-direction:column;align-items:flex-start}
+    .logos{flex-direction:column;align-items:flex-start;gap:16px}
+    .marquesina{width:100%}
+    .area-grande{grid-column:span 2;grid-row:auto}
+    .area-grande .area-top img{width:160px;height:140px}
+    .viajero{flex-wrap:wrap;padding:24px}
+    .siniestros>div,.cierre>div{padding:48px 24px!important}
+    .hero-nav,.hero-links{display:none}
+    .hero-top{align-items:center;gap:12px} .hero-top .lema{margin-left:auto;white-space:nowrap}
+    .siniestros>div:first-child{background:var(--menta);padding:32px 24px 0!important}
+    .siniestros>div:first-child img{height:170px;object-fit:cover;object-position:center 42%;mix-blend-mode:multiply}
+    .siniestros>div:last-child{padding-top:20px!important}
+    footer{grid-template-columns:1fr 1fr;padding:40px 24px}
+    footer>div:first-child{grid-column:1/-1}
+    .wrap{padding-left:20px;padding-right:20px}
+    .guias{margin-left:20px;margin-right:20px;padding:28px}
+    .guias form{flex-direction:column}
+    .sec{padding-top:80px}
+  }
+  @media (max-width:560px){
+    .mosaico{grid-template-columns:1fr}
+    .area-grande,.banda{grid-column:auto}
+    .compromiso .grid4{grid-template-columns:1fr}
+    .hero-izq,.hero-der{padding-left:20px;padding-right:20px}
+    .cot{padding:18px 16px}
+    .cot h2{font-size:40px}
+  }
+</style>
+<script src="assets/moto-page-1.js"></script>
+<style>
+  /* FICHA · estructura de dos columnas con multicotizador lateral */
+  .f-top{max-width:1440px;margin:0 auto;padding:28px 64px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+  .f-marca{display:flex;align-items:flex-end;gap:16px;text-decoration:none}
+  .f-marca img{height:32px;width:auto}
+  .f-marca span{font-size:12px;line-height:1.3;margin-bottom:-3px}
+  .f-nav{display:flex;gap:26px;font-size:14px}
+  .f-nav a{text-decoration:none}
+  .f-nav a[aria-current]{font-weight:600}
+  .f-main{max-width:1440px;margin:0 auto;padding:8px 64px 120px;display:grid;grid-template-columns:minmax(0,1fr) 384px;gap:40px;align-items:start}
+  .f-cont{display:flex;flex-direction:column;gap:110px;min-width:0}
+  .f-cont h2{font-family:var(--display);font-weight:var(--display-w);letter-spacing:var(--display-ls);font-size:46px;line-height:1.12;margin:0}
+  .f-sub{margin:14px 0 0;font-size:15px;line-height:1.5;max-width:560px}
+  .miga{font-size:13px;margin:0 0 20px}
+  .miga a{text-decoration:underline;text-underline-offset:3px}
+  .miga span{font-weight:600}
+  .f-hero{position:relative;overflow:hidden;background:var(--hoja);border-radius:0;padding:48px 44px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:center;min-height:360px}
+  .f-hero h1{font-family:var(--display);font-weight:var(--display-w);letter-spacing:var(--display-ls);font-size:72px;line-height:1;margin:0}
+  .f-hero .lead{margin:20px 0 0;font-size:19px;line-height:1.45;max-width:440px}
+  .f-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+  .f-chips span{background:rgba(255,255,255,.9);border-radius:999px;padding:7px 14px;font-size:13px}
+  .f-hero img{width:340px;max-width:none;justify-self:end;margin-right:-56px}
+  .cobs{margin-top:36px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto auto auto;gap:0 14px}
+  .cob{background:#fff;overflow:hidden;display:grid;grid-row:span 4;grid-template-rows:subgrid;border-radius:0}
+  .cob-cab{position:relative;min-width:0;padding:20px 18px 18px;display:flex;flex-direction:column;justify-content:flex-start}
+  .cob-cod{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:400;font-size:16px;line-height:1}
+  .cob-cab span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+  .cob-cab h3{font-family:var(--display);font-weight:var(--display-w);font-size:22px;line-height:1.1;margin:8px 0 0}
+  .cob-p{margin:0;padding:18px 18px 4px;font-size:14px;line-height:1.45}
+  .cob-var{margin:0 18px 22px;align-self:start;padding:10px 12px;border-radius:10px;background:#F1F7F3;font-size:12.5px;line-height:1.45}
+  .cob-ul{margin:0;padding:8px 18px 14px;list-style:none;font-size:14px;line-height:1.45;align-self:start}
+  .cob-ul li{padding:9px 0;border-top:1px solid #D8D1C6;display:flex;gap:8px}
+  .cob-ul li::before{content:"✓";color:var(--hoja);font-weight:700}
+  .cob-a .cob-cab{background:#E8F7EF}
+  .cob-b .cob-cab{background:#C4EDD7}
+  .cob-c .cob-cab{background:#8EDBB6}
+  .cob-d .cob-cab{background:var(--hoja)}
+  .cob-c{position:relative;overflow:visible}
+  .cob-chip{position:absolute;top:-15px;right:18px;z-index:1;display:inline-flex;align-items:center;gap:6px;background:var(--tinta);color:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;white-space:nowrap}
+  .cobs{padding-top:16px}
+  .tabla-caja{margin-top:28px;background:#fff;border-radius:22px;padding:8px 26px;overflow-x:auto}
+  .tabla{width:100%;min-width:680px;border-collapse:collapse;font-size:14px}
+  .tabla th,.tabla td{padding:14px 8px;border-bottom:1px solid #D8D1C6;text-align:center}
+  .tabla tr:last-child th,.tabla tr:last-child td{border-bottom:0}
+  .tabla thead th{font-weight:600;border-bottom:1.5px solid var(--tinta);padding:18px 8px}
+  .tabla th[scope=row],.tabla thead th:first-child{text-align:left;padding-left:0}
+  .tabla th[scope=row]{font-weight:400}
+  .tabla .t-dest{background:var(--menta)}
+  .tabla .ok{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--hoja);color:#fff;font-size:12px;font-weight:700}
+  .tabla .vacio{color:#A39C91}
+  .nota-legal{margin:14px 0 0;font-size:13px;color:var(--tinta-2)}
+  .f-pasos{margin:28px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .f-pasos li{background:#fff;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:8px}
+  .f-pasos b{font-family:var(--display);font-weight:400;font-size:44px;line-height:1;color:var(--hoja)}
+  .f-pasos h3{font-family:var(--display);font-weight:var(--display-w);font-size:22px;margin:4px 0 0}
+  .f-pasos p{margin:0;font-size:14px;line-height:1.45}
+  .f-asesor{background:var(--tinta);color:#fff;border-radius:var(--radio);padding:36px 40px;display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:28px;align-items:center}
+  .f-asesor .circ{width:104px;height:104px;border-radius:50%;background:var(--lavanda);display:flex;align-items:center;justify-content:center}
+  .f-asesor .circ img{height:70px;width:auto}
+  .f-asesor h2{font-size:32px!important;line-height:1.15!important}
+  .f-asesor p{margin:8px 0 0;font-size:15px;line-height:1.5}
+  .f-faq details{border-top:1px solid var(--tinta);padding:20px 0}
+  .f-faq details:last-child{border-bottom:1px solid var(--tinta)}
+  .f-faq h2{margin-bottom:24px!important}
+  /* multicotizador lateral */
+  .f-aside{position:sticky;top:24px;display:flex;flex-direction:column;gap:14px}
+  .f-modo{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#E6DFD4;border-radius:999px;padding:4px}
+  .f-modo button{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:999px;padding:11px 8px;background:transparent;color:var(--tinta);cursor:pointer}
+  .f-modo button[aria-pressed=true]{background:var(--tinta);color:#fff}
+  .f-modo button[data-modo=asesor][aria-pressed=true]{background:var(--lavanda);color:var(--tinta)}
+  .f-aside .cot{padding:22px 24px 24px} .f-aside .cot[hidden]{display:none}
+  .f-aside .cot-tit{margin:0;font-family:var(--display);font-weight:var(--display-w);font-size:36px;line-height:1}
+  .pasos-nombres{display:grid;grid-template-columns:repeat(3,1fr);font-size:12px;color:var(--tinta-2);margin-top:-4px}
+  .pasos-nombres span:nth-child(2){text-align:center} .pasos-nombres span:nth-child(3){text-align:right}
+  .pasos-nombres span.on{color:var(--tinta);font-weight:600}
+  .f-aside .veh-ops{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .f-aside .veh-ops.anios{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .f-aside .veh-ops.lista1{grid-template-columns:minmax(0,1fr)}
+  .f-ases{background:#fff;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px rgba(14,59,43,.12)}
+  .f-ases[hidden]{display:none}
+  .f-ases h2{font-family:var(--display);font-weight:var(--display-w);font-size:30px;line-height:1.1;margin:0}
+  .f-ases p{margin:0;font-size:14px;line-height:1.5}
+  .f-ases label{display:flex;flex-direction:column;gap:6px;font-size:13px}
+  .f-ases input,.f-ases textarea{font:inherit;font-size:15px;border:0;border-radius:14px;padding:13px 16px;background:#F6F3EE;color:var(--tinta);outline:none;resize:vertical}
+  .f-ases input:focus,.f-ases textarea:focus{box-shadow:0 0 0 1.5px var(--tinta) inset;background:#fff}
+  .f-ases button[type=submit]{border:0;border-radius:14px;padding:14px;font:inherit;font-size:16px;font-weight:600;background:var(--lavanda);color:var(--tinta);cursor:pointer}
+  .f-nota{margin:0;font-size:12px;line-height:1.5;color:var(--tinta-2)}
+  .f-wa{margin:0;font-size:13px;text-align:center}
+  @media (max-width:1007px){ .cobs{grid-template-rows:none;gap:14px} .cob{grid-row:auto;grid-template-rows:auto auto auto 1fr} .f-main{grid-template-columns:minmax(0,1fr) 360px;gap:32px;padding-left:32px;padding-right:32px} .f-top{padding-left:32px;padding-right:32px} .cobs{grid-template-columns:repeat(2,minmax(0,1fr))} .f-hero{grid-template-columns:1fr} .f-hero img{display:none} }
+  @media (max-width:860px){ .f-nav,.f-top>.btn{display:none} .f-main{grid-template-columns:minmax(0,1fr)} .f-aside{position:static;order:-1} .f-cont{gap:72px} .f-hero h1{font-size:52px} .f-cont h2{font-size:36px} .f-pasos{grid-template-columns:1fr} .f-asesor{grid-template-columns:1fr;padding:28px 24px} }
+  @media (max-width:560px){ .f-main,.f-top{padding-left:20px;padding-right:20px} .cobs{grid-template-columns:1fr} .f-hero{padding:32px 24px} .f-hero h1{font-size:44px} }
+</style>
+<link rel="stylesheet" href="assets/cotizador.css?v=20261214">
+<script src="assets/cotizador.js?v=20261214"></script>
+<script src="/vendor/pdf-lib.min.js" defer></script><script src="/customer-proposal-pdf.js?v=20261214" defer></script>
+</head>
+<body>
+<div class="pagina">
+<header class="f-top">
+  <a class="f-marca" href="seguros.html" aria-label="TURI Plus Seguros, inicio"><img src="assets/img/logo-turi-plus.png" alt="TURI Plus"><span>Libertad<br>para resolver</span></a>
+  <nav class="f-nav" aria-label="Principal"><a href="seguros.html" aria-current="page">Seguros</a><a href="asistencias.html">Asistencias</a><a href="#como">Cómo funciona</a><a href="#faq">Preguntas</a><a href="seguros.html#contacto">Contacto</a></nav>
+  <button type="button" class="menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-movil"><span></span><span></span><span></span></button>
+</header>
+
+<main class="f-main">
+  <div class="f-cont">
+
+    <section>
+      <nav class="miga" aria-label="Ruta"><a href="seguros.html">Seguros</a> / <a href="seguros.html#seguros">Movilidad</a> / <span aria-current="page">Moto</span></nav>
+      <div class="f-hero" style="grid-template-columns:1fr">
+        <div>
+          <h1>Seguro <em>de moto</em></h1>
+          <p class="lead">Contanos qué moto tenés. Tu asesor busca las alternativas disponibles y te acompaña para contratar.</p>
+          <div class="f-chips"><span>Cotización con asesor</span><span>Asesor asignado</span><span>Acompañamiento en siniestros</span></div>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="coberturas">
+      <p class="eyebrow">Coberturas</p>
+      <h2>Qué coberturas <em>podés elegir</em></h2>
+      <p class="f-sub">Cuatro niveles de protección. Al cotizar ves cada uno con su precio, y tu asesor te ayuda a elegir según la moto, el uso y tu presupuesto.</p>
+      <div class="cobs">
+        <article class="cob cob-a"><div class="cob-cab"><b class="cob-cod" aria-label="Cobertura A">A</b><span>Básica</span><h3>Responsabilidad civil</h3></div><p class="cob-p"><strong>Lo obligatorio para circular:</strong> los daños que tu moto pueda causar a otras personas o bienes.</p><ul class="cob-ul"><li>Daños a terceros</li></ul></article>
+        <article class="cob cob-b"><div class="cob-cab"><b class="cob-cod" aria-label="Cobertura B">B</b><span>Intermedia</span><h3>Terceros simple</h3></div><p class="cob-p">Responsabilidad civil, más robo e incendio total de la moto.</p><ul class="cob-ul"><li>Daños a terceros</li><li>Robo e incendio total</li></ul><p class="cob-var">Dentro de esta cobertura B hay opciones más acotadas, como B1 o B2. Por ejemplo, la destrucción total por accidente se suma en las versiones más amplias.</p></article>
+        <article class="cob cob-c"><span class="cob-chip">Más elegida</span><div class="cob-cab"><b class="cob-cod" aria-label="Cobertura C">C</b><span>Amplia</span><h3>Terceros completo</h3></div><p class="cob-p">Suma robo, incendio y destrucción total. Muchos planes incluyen granizo y cristales.</p><ul class="cob-ul"><li>Daños a terceros</li><li>Robo e incendio</li><li>Destrucción total</li></ul><p class="cob-var">Dentro de esta cobertura C hay opciones más acotadas, como C1 o C2, con menos riesgos cubiertos. Al cotizar ves qué incluye cada una.</p></article>
+        <article class="cob cob-d"><div class="cob-cab"><b class="cob-cod" aria-label="Cobertura D">D</b><span>La más completa</span><h3>Todo riesgo</h3></div><p class="cob-p">Todo lo anterior, más los daños de tu propia moto, con o sin franquicia.</p><ul class="cob-ul"><li>Daños a terceros</li><li>Robo e incendio</li><li>Destrucción total</li><li>Daños propios por accidente</li></ul></article>
+      </div>
+    </section>
+
+    <section>
+      <p class="eyebrow">Qué cubre cada una</p>
+      <h2>Qué cubre, <em>área por área</em></h2>
+      <div class="tabla-caja">
+        <table class="tabla">
+          <thead><tr><th scope="col">Área</th><th scope="col">RC · A</th><th scope="col">Terceros simple · B</th><th scope="col" class="t-dest">Terceros completo · C</th><th scope="col">Todo riesgo · D</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Daños a terceros</th><td><i class="ok">✓</i></td><td><i class="ok">✓</i></td><td class="t-dest"><i class="ok">✓</i></td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Robo y hurto</th><td class="vacio">–</td><td>Total</td><td class="t-dest"><i class="ok">✓</i></td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Incendio</th><td class="vacio">–</td><td>Total</td><td class="t-dest"><i class="ok">✓</i></td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Destrucción total</th><td class="vacio">–</td><td>Según plan</td><td class="t-dest"><i class="ok">✓</i></td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Granizo</th><td class="vacio">–</td><td class="vacio">–</td><td class="t-dest">Según plan</td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Cristales y cerraduras</th><td class="vacio">–</td><td class="vacio">–</td><td class="t-dest">Según plan</td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Daños propios por accidente</th><td class="vacio">–</td><td class="vacio">–</td><td class="vacio t-dest">–</td><td><i class="ok">✓</i></td></tr>
+            <tr><th scope="row">Grúa y asistencia mecánica</th><td>Según plan</td><td>Según plan</td><td class="t-dest"><i class="ok">✓</i></td><td><i class="ok">✓</i></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="nota-legal">Las coberturas exactas dependen de la aseguradora y del plan. Dentro de B y C hay variantes (B1, B2, C1, C2…) con alcances distintos: al cotizar ves el detalle de cada una.</p>
+    </section>
+
+    <section id="como">
+      <p class="eyebrow">Cómo funciona</p>
+      <h2>Cómo <em>seguimos</em></h2>
+      <ol class="f-pasos">
+        <li><b>01</b><h3>Cargás tu moto</h3><p>Marca, modelo, año y versión. Con eso alcanza.</p></li>
+        <li><b>02</b><h3>Recibís alternativas</h3><p>Tu asesor te presenta precios y coberturas disponibles para tu moto.</p></li>
+        <li><b>03</b><h3>Contratás a tu manera</h3><p>Completás la solicitud con tu asesor y la compañía confirma la emisión y la vigencia.</p></li>
+      </ol>
+    </section>
+
+    <section class="f-asesor">
+      <div class="circ"><img src="assets/img/acompanar.png" alt=""></div>
+      <div><h2>¿Preferís que alguien <em>te guíe?</em></h2><p>Contanos qué moto tenés y Mauro, tu asesor en TURI, busca alternativas y gestiona todo por vos.</p></div>
+      <a class="btn btn-lavanda" href="#cotizador" data-ir-asesor>Lo resuelve un asesor →</a>
+    </section>
+
+    <section class="f-faq" id="faq">
+      <h2>Preguntas sobre <em>seguro de moto</em></h2>
+      <details open><summary>¿Qué necesito para cotizar?</summary><p>Marca, modelo, año, versión y tu código postal. Si tiene rastreador o alarma, también lo sumamos.</p></details>
+      <details><summary>¿Puedo pasar mi seguro actual a TURI?</summary><p>Sí. Tu asesor revisa tu póliza actual y te muestra las opciones que mejor te cuidan.</p></details>
+      <details><summary>¿Cuál cobertura me conviene?</summary><p>Depende del valor de tu moto, cómo lo usás y dónde lo guardás. Al cotizar ves las cuatro con su precio.</p></details>
+      <details><summary>¿Qué hago si choco?</summary><p>Escribinos. Te decimos qué datos tomar y hacemos la denuncia con vos.</p></details>
+    </section>
+  </div>
+
+  <aside class="f-aside" id="cotizador" aria-label="Multicotizador">
+    <div class="f-modo" role="group" aria-label="Cómo querés resolverlo"><button type="button" data-modo="yo" aria-pressed="true">Lo resuelvo yo</button><button type="button" data-modo="asesor" aria-pressed="false">Un asesor</button></div>
+      <form class="cot" id="cot" data-inicio="moto" autocomplete="off" novalidate>
+        <div class="cot-head"><b>Cotizador online</b><span>3 pasos · listo en minutos</span></div>
+        <div class="cot-titrow"><p class="display cot-tit">Cotizá ya</p><span class="paso-txt">Paso 1 de 3</span></div>
+        <div class="pasos" aria-label="Paso 1 de 3"><i></i><i></i><i></i></div>
+        <div class="pasos-nombres" aria-hidden="true"><span class="on">Vehículo</span><span>Tus datos</span><span>Precios</span></div>
+        <label for="combo-q">¿Qué querés asegurar?</label>
+        <div class="combo">
+          <div class="combo-campo" id="combo-campo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E3B2B" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="combo-q" type="text" role="combobox" aria-autocomplete="list" aria-controls="combo-lista" aria-expanded="false" placeholder="Escribí: auto, celular, mi local…">
+            <button type="button" class="combo-tog" id="combo-tog" aria-label="Ver todos los seguros" aria-expanded="false" aria-controls="combo-lista">▾</button>
+          </div>
+          <ul class="lista" id="combo-lista" role="listbox" hidden></ul>
+        </div>
+        <div class="rapidos" id="rapidos"><span>Lo más buscado:</span></div>
+        <button type="button" class="promo" id="promo" data-seguro="hogar" aria-label="Cotizar hogar">
+          <img src="assets/img/hogar.png" alt="">
+          <span class="promo-txt"><span class="promo-tit">Hogar</span><span class="promo-sub">Consultá las alternativas para tu hogar</span></span>
+          <span class="promo-ir" aria-hidden="true">→</span>
+        </button>
+
+        <button type="submit" class="cot-cta" id="cot-cta" disabled>Elegí qué querés asegurar</button>
+        <p class="cot-nota" id="cot-nota" hidden>Este seguro lo cotiza un asesor y te lo enviamos.</p>
+      </form>
+    <form class="f-ases" id="f-ases" hidden novalidate>
+      <h2>Lo resuelve <em>un asesor</em></h2>
+      <p>Dejanos tus datos y tu asesor de TURI te escribe con alternativas para tu moto.</p>
+      <label>Nombre<input type="text" name="nombre" required autocomplete="name"></label>
+      <label>WhatsApp<input type="tel" name="tel" required autocomplete="tel" placeholder="Ej.: 11 2345 6789"></label>
+      <label>¿Qué moto tenés?<textarea name="moto" rows="2" placeholder="Marca, modelo y año"></textarea></label>
+      <button type="submit">Quiero que me escriban →</button>
+      <p class="f-nota">Tu asesor de TURI revisa tu caso y la aseguradora confirma la propuesta final.</p>
+    </form>
+    <p class="f-wa">¿Una duda mientras cotizás? <a href="https://wa.me/541173036399" target="_blank" rel="noopener">Escribinos por WhatsApp</a></p>
+  </aside>
+</main>
+
+<footer>
+  <div style="display:flex;flex-direction:column;gap:14px"><img src="assets/img/logo-turi-plus.png" alt="TURI Plus" style="height:24px;width:auto;align-self:flex-start"><p class="serif" style="font-size:20px;line-height:1.35;max-width:440px">Asegurarte puede ser simple: comparás online y solicitás la revisión de tu propuesta, con un asesor real cuando lo necesitás, para que decidas tranquilo y cuides lo tuyo.</p><span style="color:var(--tinta-2)">TURI · Colaborar &amp; Potenciar</span></div>
+  <div><b>Seguros</b><ul><li><a href="seguros.html?seguro=auto#cotizador">Auto y moto</a></li><li><a href="seguros.html?seguro=hogar#cotizador">Hogar</a></li><li><a href="seguros.html?seguro=ap#cotizador">Personas</a></li><li><a href="seguros.html?seguro=com#cotizador">Comercio</a></li><li><a href="seguros.html#seguros">Todos</a></li></ul></div>
+  <div><b>TURI Plus</b><ul><li><a href="seguros.html#como">Cómo funciona</a></li><li><a href="seguros.html#t-guias">Guías</a></li><li><a href="asistencias.html">Asistencias al viajero</a></li></ul></div>
+  <div><b>Ayuda</b><ul><li><a href="seguros.html#cargar-datos">Cargar datos</a></li><li><a href="seguros.html#denunciar">Denunciar siniestro</a></li><li><a href="seguros.html#faq">Preguntas</a></li><li><a href="seguros.html#contacto">Contacto</a></li></ul></div>
+  <p class="legal">Trabajamos con las principales compañías aseguradoras de la región. La cotización no es una póliza ni confirma cobertura. La compañía debe confirmar la emisión y la vigencia. Si tu caso requiere revisión del Productor, el plazo es de hasta 2 días hábiles.</p>
+</footer>
+</div>
+<script src="assets/seguros-data.js"></script>
+
+<script src="assets/moto-page-2.js"></script>
+
+
+<div class="menu-movil" id="menu-movil" hidden role="dialog" aria-label="Menú">
+  <div class="menu-movil-top"><img src="assets/img/logo-turi-plus.png" alt="TURI Plus"><button type="button" class="menu-cerrar" aria-label="Cerrar menú">×</button></div>
+  <nav aria-label="Principal"><a href="seguros.html">Seguros</a><a href="asistencias.html">Asistencias</a><a href="#como">Cómo funciona</a><a href="#faq">Preguntas</a><a href="seguros.html#contacto">Contacto</a></nav>
+  <div class="menu-gestiones"><a href="seguros.html#cargar-datos">¿Te escribió tu asesor? Cargá tus datos</a><a href="seguros.html#siniestros"><span class="dot dot-rojo"></span>Denunciar un siniestro</a></div>
+  <div class="menu-ctas"><a class="btn btn-tinta" href="#cotizador">Cotizá ya</a><a class="btn btn-lavanda" href="https://wa.me/541173036399" target="_blank" rel="noopener">¿Preferís que alguien te guíe? <strong>Lo resuelve un asesor →</strong></a></div>
+</div>
+<script src="assets/menu.js"></script>
+<script src="assets/moto-page-3.js"></script>
+<script src="assets/formularios.js?v=20261214"></script>
+</body>
+</html>
